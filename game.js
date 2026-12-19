@@ -7,13 +7,7 @@
   const GRAVITY = 1800;
   const JUMP_SPEED = 720;
   const MAX_FALL_SPEED = 900;
-  const GOAL = { x: 1190, y: 580, w: 50, h: 70 };
-  const PLATFORMS = [
-    { x: 0, y: 650, w: 1280, h: 70 },
-    { x: 340, y: 578, w: 180, h: 30 },
-    { x: 710, y: 590, w: 42, h: 60 },
-    { x: 1080, y: 578, w: 70, h: 30 }
-  ];
+  const levelManager = typeof module !== "undefined" && module.exports ? require("./levels.js") : window.ShapeShiftLevels;
   const SHAPE_METRICS = {
     circle: {
       halfWidth: 18,
@@ -38,13 +32,14 @@
     }
   };
 
-  function createPlayer() {
+  function createPlayer(level) {
+    const shape = level.spawn.shape || "circle";
     return {
-      x: 120,
-      y: PLATFORMS[0].y - SHAPE_METRICS.circle.halfHeight,
+      x: level.spawn.x,
+      y: level.spawn.y ?? level.platforms[0].y - SHAPE_METRICS[shape].halfHeight,
       vx: 0,
       vy: 0,
-      shape: "circle",
+      shape,
       facing: 1,
       onGround: true,
       angle: 0,
@@ -58,26 +53,33 @@
     };
   }
 
-  function createEnemies() {
-    return [
-      {
-        x: 930,
-        y: PLATFORMS[0].y - 22,
+  function createEnemies(level) {
+    return level.enemies.map((enemy) => {
+      const health = enemy.health ?? 1;
+      return {
+        x: enemy.x,
+        y: enemy.y ?? level.platforms[0].y - 22,
         halfWidth: 22,
         halfHeight: 22,
-        health: 1,
-        maxHealth: 1,
+        health,
+        maxHealth: health,
         alive: true,
-        fireTimer: 1.4,
+        fireTimer: enemy.fireTimer ?? 1.4,
         hitFlash: 0
-      }
-    ];
+      };
+    });
   }
 
-  function createState() {
+  function createState(levelIndex = 0) {
+    const safeIndex = levelManager.getLevel(levelIndex) ? levelIndex : 0;
+    const level = levelManager.getLevel(safeIndex);
     return {
-      player: createPlayer(),
-      enemies: createEnemies(),
+      levelIndex: safeIndex,
+      levelName: level.name,
+      platforms: level.platforms.map((platform) => ({ ...platform })),
+      goal: { ...level.goal },
+      player: createPlayer(level),
+      enemies: createEnemies(level),
       bullets: [],
       particles: [],
       status: "playing",
@@ -85,6 +87,10 @@
       blocked: 0,
       switchBuffer: null
     };
+  }
+
+  function getNextLevelIndex(levelIndex) {
+    return levelIndex < levelManager.LEVELS.length - 1 ? levelIndex + 1 : 0;
   }
 
   function getBounds(shape, x, y) {
@@ -106,12 +112,12 @@
     );
   }
 
-  function canOccupy(shape, x, y) {
+  function canOccupy(shape, x, y, platforms = levelManager.getLevel(0).platforms) {
     const bounds = getBounds(shape, x, y);
     if (bounds.left < 0 || bounds.right > WIDTH || bounds.top < 0 || bounds.bottom > HEIGHT) {
       return false;
     }
-    return !PLATFORMS.some((platform) => boundsOverlap(bounds, platform));
+    return !platforms.some((platform) => boundsOverlap(bounds, platform));
   }
 
   function switchShape(state, nextShape) {
@@ -126,7 +132,7 @@
     const current = SHAPE_METRICS[player.shape];
     const next = SHAPE_METRICS[nextShape];
     const nextY = player.onGround ? player.y + current.halfHeight - next.halfHeight : player.y;
-    if (!canOccupy(nextShape, player.x, nextY)) {
+    if (!canOccupy(nextShape, player.x, nextY, state.platforms)) {
       state.switchBuffer = nextShape;
       return false;
     }
@@ -221,7 +227,7 @@
     const previousX = player.x;
     player.x += player.vx * dt;
     let bounds = getBounds(player.shape, player.x, player.y);
-    for (const platform of PLATFORMS) {
+    for (const platform of state.platforms) {
       if (!boundsOverlap(bounds, platform)) {
         continue;
       }
@@ -262,7 +268,7 @@
     player.y += player.vy * dt;
     player.onGround = false;
     let bounds = getBounds(player.shape, player.x, player.y);
-    for (const platform of PLATFORMS) {
+    for (const platform of state.platforms) {
       if (!boundsOverlap(bounds, platform)) {
         continue;
       }
@@ -384,7 +390,7 @@
         bullet.dead = true;
         continue;
       }
-      const hitPlatform = PLATFORMS.some(
+      const hitPlatform = state.platforms.some(
         (platform) =>
           bullet.x > platform.x &&
           bullet.x < platform.x + platform.w &&
@@ -438,7 +444,7 @@
     updateBullets(state, dt);
     updateParticles(state, dt);
     const playerBounds = getBounds(state.player.shape, state.player.x, state.player.y);
-    const atGoal = boundsOverlap(playerBounds, GOAL);
+    const atGoal = boundsOverlap(playerBounds, state.goal);
     const enemiesDefeated = state.enemies.every((enemy) => !enemy.alive);
     if (state.status === "playing" && atGoal && enemiesDefeated) {
       state.status = "won";
@@ -452,9 +458,10 @@
     module.exports = {
       WIDTH,
       HEIGHT,
-      PLATFORMS,
+      LEVELS: levelManager.LEVELS,
       SHAPE_METRICS,
       createState,
+      getNextLevelIndex,
       getBounds,
       canOccupy,
       switchShape,
@@ -479,6 +486,7 @@
   const keybindManager = window.ShapeShiftKeybinds;
   const keybinds = keybindManager.loadKeybinds();
   const ui = {
+    levelLabel: document.getElementById("levelLabel"),
     shapeLabel: document.getElementById("shapeLabel"),
     healthLabel: document.getElementById("healthLabel"),
     speedLabel: document.getElementById("speedLabel"),
@@ -530,19 +538,23 @@
   function getObjective() {
     const player = state.player;
     if (state.enemies.some((enemy) => enemy.alive)) {
-      if (player.x < 330) {
-        return "Circle: roll through the tunnel";
+      if (state.levelIndex === 0) {
+        if (player.x < 330) {
+          return "Circle: roll through the tunnel";
+        }
+        if (player.x < 710) {
+          return "Square: jump the wall";
+        }
+        return "Triangle: defeat the sentry";
       }
-      if (player.x < 710) {
-        return "Square: jump the wall";
-      }
-      return "Triangle: defeat the sentry";
+      return levelManager.getLevel(state.levelIndex).description;
     }
-    return "Circle: reach the exit";
+    return "Reach the exit";
   }
 
   function updateUI() {
     const player = state.player;
+    ui.levelLabel.textContent = `Level ${state.levelIndex + 1} / ${levelManager.LEVELS.length} · ${state.levelName}`;
     ui.shapeLabel.textContent = player.shape.charAt(0).toUpperCase() + player.shape.slice(1);
     ui.healthLabel.textContent = `${player.health} / 3`;
     ui.speedLabel.textContent = String(Math.round(Math.abs(player.vx)));
@@ -561,8 +573,16 @@
     }
     if (state.status !== shownStatus) {
       if (state.status === "won") {
-        showMessage("Prototype complete", "Room clear!", "You defeated the sentry and reached the exit.");
+        const hasNextLevel = state.levelIndex < levelManager.LEVELS.length - 1;
+        const nextLevel = hasNextLevel ? levelManager.getLevel(state.levelIndex + 1) : null;
+        ui.restartButton.textContent = hasNextLevel ? "Next level" : "Play again";
+        showMessage(
+          hasNextLevel ? "Level complete" : "Run complete",
+          hasNextLevel ? "Room clear!" : "Gauntlet complete!",
+          hasNextLevel ? `Next up: ${nextLevel.name}.` : "You cleared every prototype level."
+        );
       } else if (state.status === "dead") {
+        ui.restartButton.textContent = "Try again";
         showMessage("Run ended", "Try again", "The sentry got the better of you. Reset the room and try a different shape sequence.");
       }
       shownStatus = state.status;
@@ -572,13 +592,26 @@
     }
   }
 
-  function resetGame() {
-    state = createState();
+  function startLevel(levelIndex) {
+    state = createState(levelIndex);
     clearInput();
     accumulator = 0;
     shownStatus = "playing";
     ui.message.hidden = true;
+    ui.restartButton.textContent = "Try again";
     updateUI();
+  }
+
+  function resetGame() {
+    startLevel(state.levelIndex);
+  }
+
+  function advanceOrRestart() {
+    if (state.status === "won") {
+      startLevel(getNextLevelIndex(state.levelIndex));
+    } else {
+      resetGame();
+    }
   }
 
   function drawBackground() {
@@ -604,7 +637,7 @@
   }
 
   function drawPlatforms() {
-    for (const platform of PLATFORMS) {
+    for (const platform of state.platforms) {
       context.fillStyle = "#252e47";
       context.fillRect(platform.x, platform.y, platform.w, platform.h);
       context.fillStyle = "#3a4562";
@@ -616,14 +649,14 @@
     const unlocked = state.enemies.every((enemy) => !enemy.alive);
     context.save();
     context.fillStyle = unlocked ? "rgba(198, 245, 111, 0.14)" : "rgba(164, 172, 194, 0.08)";
-    context.fillRect(GOAL.x, GOAL.y, GOAL.w, GOAL.h);
+    context.fillRect(state.goal.x, state.goal.y, state.goal.w, state.goal.h);
     context.strokeStyle = unlocked ? "#c6f56f" : "#596079";
     context.lineWidth = 4;
-    context.strokeRect(GOAL.x, GOAL.y, GOAL.w, GOAL.h);
+    context.strokeRect(state.goal.x, state.goal.y, state.goal.w, state.goal.h);
     context.fillStyle = unlocked ? "#c6f56f" : "#a4acc2";
     context.font = "14px monospace";
     context.textAlign = "center";
-    context.fillText(unlocked ? "EXIT" : "LOCKED", GOAL.x + GOAL.w / 2, GOAL.y - 12);
+    context.fillText(unlocked ? "EXIT" : "LOCKED", state.goal.x + state.goal.w / 2, state.goal.y - 12);
     context.restore();
   }
 
@@ -967,7 +1000,7 @@
   for (const button of shapeButtons) {
     button.addEventListener("click", () => switchShape(state, button.dataset.shape));
   }
-  ui.restartButton.addEventListener("click", resetGame);
+  ui.restartButton.addEventListener("click", advanceOrRestart);
   ui.resetButton.addEventListener("click", resetGame);
   renderKeybinds();
 
