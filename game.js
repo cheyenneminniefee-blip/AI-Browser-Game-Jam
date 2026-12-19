@@ -695,11 +695,15 @@
       context.arc(0, 0, 4, 0, Math.PI * 2);
       context.fill();
     } else if (player.shape === "square") {
+      const jumpStretch = !player.onGround && player.vy < 0 ? 1 + Math.min(0.8, (-player.vy / JUMP_SPEED) * 0.8) : 1;
+      context.save();
+      context.scale(1, jumpStretch);
       context.fillStyle = "#72e4f5";
       context.fillRect(-metrics.halfWidth, -metrics.halfHeight, metrics.halfWidth * 2, metrics.halfHeight * 2);
       context.strokeStyle = "#0d1020";
       context.lineWidth = 3;
       context.strokeRect(-metrics.halfWidth, -metrics.halfHeight, metrics.halfWidth * 2, metrics.halfHeight * 2);
+      context.restore();
       if (player.blocking) {
         context.strokeStyle = "#f4f6fb";
         context.lineWidth = 5;
