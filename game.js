@@ -476,6 +476,8 @@
   if (!context) {
     return;
   }
+  const keybindManager = window.ShapeShiftKeybinds;
+  const keybinds = keybindManager.loadKeybinds();
   const ui = {
     shapeLabel: document.getElementById("shapeLabel"),
     healthLabel: document.getElementById("healthLabel"),
@@ -487,12 +489,20 @@
     messageTitle: document.getElementById("messageTitle"),
     messageText: document.getElementById("messageText"),
     restartButton: document.getElementById("restartButton"),
-    resetButton: document.getElementById("resetButton")
+    resetButton: document.getElementById("resetButton"),
+    settingsDialog: document.getElementById("settingsDialog"),
+    settingsButton: document.getElementById("settingsButton"),
+    closeSettingsButton: document.getElementById("closeSettingsButton"),
+    doneSettingsButton: document.getElementById("doneSettingsButton"),
+    resetKeybindsButton: document.getElementById("resetKeybindsButton"),
+    keybindList: document.getElementById("keybindList"),
+    settingsStatus: document.getElementById("settingsStatus")
   };
   const shapeButtons = Array.from(document.querySelectorAll("[data-shape]"));
   const input = { left: false, right: false, block: false };
   let keyboardBlock = false;
   let mouseBlock = false;
+  let rebindingAction = null;
   let state = createState();
   let shownStatus = "playing";
   let accumulator = 0;
@@ -748,49 +758,186 @@
     drawPlayer();
   }
 
-  const keyInputs = {
-    ArrowLeft: "left",
-    KeyA: "left",
-    ArrowRight: "right",
-    KeyD: "right"
-  };
+  function getMappedInput(code) {
+    if (code === keybinds.left || code === keybinds.leftAlt) {
+      return "left";
+    }
+    if (code === keybinds.right || code === keybinds.rightAlt) {
+      return "right";
+    }
+    return null;
+  }
+
+  function getShapeForCode(code) {
+    if (code === keybinds.circle) {
+      return "circle";
+    }
+    if (code === keybinds.square) {
+      return "square";
+    }
+    if (code === keybinds.triangle) {
+      return "triangle";
+    }
+    return null;
+  }
+
+  function updateKeybindLabels() {
+    for (const element of document.querySelectorAll("[data-bind]")) {
+      const action = element.dataset.bind;
+      if (keybinds[action]) {
+        element.textContent = keybindManager.formatKey(keybinds[action]);
+      }
+    }
+  }
+
+  function renderKeybinds() {
+    updateKeybindLabels();
+    ui.keybindList.replaceChildren();
+    for (const action of Object.keys(keybindManager.DEFAULT_KEYBINDS)) {
+      const row = document.createElement("div");
+      row.className = "keybind-row";
+      const label = document.createElement("span");
+      label.textContent = keybindManager.ACTION_LABELS[action];
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "keybind-button";
+      button.dataset.action = action;
+      button.textContent = rebindingAction === action ? "Press a key…" : keybindManager.formatKey(keybinds[action]);
+      button.classList.toggle("listening", rebindingAction === action);
+      button.setAttribute("aria-label", `Change ${keybindManager.ACTION_LABELS[action]} binding`);
+      button.addEventListener("click", () => startRebinding(action));
+      row.append(label, button);
+      ui.keybindList.append(row);
+    }
+  }
+
+  function startRebinding(action) {
+    rebindingAction = action;
+    ui.settingsStatus.textContent = `Press a key for ${keybindManager.ACTION_LABELS[action]}…`;
+    renderKeybinds();
+    const button = ui.keybindList.querySelector(`[data-action="${action}"]`);
+    if (button) {
+      button.focus();
+    }
+  }
+
+  function cancelRebinding() {
+    rebindingAction = null;
+    renderKeybinds();
+    ui.settingsStatus.textContent = "Rebinding cancelled.";
+  }
+
+  function openSettings() {
+    clearInput();
+    rebindingAction = null;
+    renderKeybinds();
+    ui.settingsStatus.textContent = "Changes save automatically.";
+    if (!ui.settingsDialog.open) {
+      ui.settingsDialog.showModal();
+    }
+  }
+
+  function closeSettings() {
+    rebindingAction = null;
+    ui.settingsDialog.close();
+  }
+
+  ui.settingsButton.addEventListener("click", openSettings);
+  ui.closeSettingsButton.addEventListener("click", closeSettings);
+  ui.doneSettingsButton.addEventListener("click", closeSettings);
+  ui.resetKeybindsButton.addEventListener("click", () => {
+    rebindingAction = null;
+    Object.assign(keybinds, keybindManager.DEFAULT_KEYBINDS);
+    keybindManager.saveKeybinds(keybinds);
+    clearInput();
+    renderKeybinds();
+    ui.settingsStatus.textContent = "Default keybinds restored and saved.";
+  });
+  ui.settingsDialog.addEventListener("close", () => {
+    rebindingAction = null;
+    clearInput();
+    renderKeybinds();
+  });
+  ui.settingsDialog.addEventListener("cancel", () => {
+    rebindingAction = null;
+  });
+
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (!ui.settingsDialog.open || !rebindingAction) {
+        return;
+      }
+      if (event.code === "Tab") {
+        ui.settingsStatus.textContent = "Tab navigates settings. Press Escape to cancel rebinding.";
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.repeat) {
+        return;
+      }
+      if (event.code === "Escape") {
+        cancelRebinding();
+        return;
+      }
+      const action = rebindingAction;
+      const duplicate = keybindManager.findDuplicate(keybinds, action, event.code);
+      if (duplicate) {
+        ui.settingsStatus.textContent = `${keybindManager.formatKey(event.code)} is already assigned to ${keybindManager.ACTION_LABELS[duplicate]}.`;
+        return;
+      }
+      keybinds[action] = event.code;
+      const saved = keybindManager.saveKeybinds(keybinds);
+      rebindingAction = null;
+      clearInput();
+      renderKeybinds();
+      ui.settingsStatus.textContent = saved
+        ? `${keybindManager.ACTION_LABELS[action]} set to ${keybindManager.formatKey(event.code)}. Saved.`
+        : `${keybindManager.ACTION_LABELS[action]} set for this session. Storage is unavailable.`;
+    },
+    true
+  );
 
   window.addEventListener("keydown", (event) => {
-    const mappedInput = keyInputs[event.code];
+    if (ui.settingsDialog.open) {
+      return;
+    }
+    const mappedInput = getMappedInput(event.code);
     if (mappedInput) {
       input[mappedInput] = true;
     }
-    if (event.code === "KeyK") {
+    if (event.code === keybinds.block) {
       keyboardBlock = true;
       syncBlock();
     }
-    if (["ArrowLeft", "ArrowRight", "Space"].includes(event.code)) {
+    if (mappedInput || event.code === keybinds.jump) {
       event.preventDefault();
     }
     if (event.repeat) {
       return;
     }
-    if (event.code === "Digit1") {
-      switchShape(state, "circle");
-    } else if (event.code === "Digit2") {
-      switchShape(state, "square");
-    } else if (event.code === "Digit3") {
-      switchShape(state, "triangle");
-    } else if (event.code === "Space") {
+    const shape = getShapeForCode(event.code);
+    if (shape) {
+      switchShape(state, shape);
+    } else if (event.code === keybinds.jump) {
       tryJump(state);
-    } else if (event.code === "KeyJ") {
+    } else if (event.code === keybinds.attack) {
       tryAttack(state);
-    } else if (event.code === "KeyR") {
+    } else if (event.code === keybinds.reset) {
       resetGame();
     }
   });
 
   window.addEventListener("keyup", (event) => {
-    const mappedInput = keyInputs[event.code];
+    if (ui.settingsDialog.open) {
+      return;
+    }
+    const mappedInput = getMappedInput(event.code);
     if (mappedInput) {
       input[mappedInput] = false;
     }
-    if (event.code === "KeyK") {
+    if (event.code === keybinds.block) {
       keyboardBlock = false;
       syncBlock();
     }
@@ -822,14 +969,19 @@
   }
   ui.restartButton.addEventListener("click", resetGame);
   ui.resetButton.addEventListener("click", resetGame);
+  renderKeybinds();
 
   function frame(time) {
     const elapsed = Math.min((time - previousTime) / 1000, 0.05);
     previousTime = time;
     accumulator += elapsed;
-    while (accumulator >= FIXED_STEP) {
-      update(state, FIXED_STEP, input);
-      accumulator -= FIXED_STEP;
+    if (ui.settingsDialog.open) {
+      accumulator = 0;
+    } else {
+      while (accumulator >= FIXED_STEP) {
+        update(state, FIXED_STEP, input);
+        accumulator -= FIXED_STEP;
+      }
     }
     draw();
     updateUI();

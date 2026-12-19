@@ -20,7 +20,10 @@
           </svg>
           <span>ShapeShift <strong>Gym</strong></span>
         </a>
-        <a class="back-link" href="index.html">← Homepage</a>
+        <div class="header-actions">
+          <a class="back-link" href="index.html">← Homepage</a>
+          <button class="settings-button" id="settingsButton" type="button" aria-haspopup="dialog" aria-controls="settingsDialog">Settings</button>
+        </div>
       </header>
 
       <main class="game-layout">
@@ -52,13 +55,13 @@
 
           <div class="shape-picker" aria-label="Choose a shape">
             <button class="shape-button active" type="button" data-shape="circle" aria-pressed="true">
-              <span class="picker-shape picker-circle" aria-hidden="true"></span><span>Circle</span><kbd>1</kbd>
+              <span class="picker-shape picker-circle" aria-hidden="true"></span><span>Circle</span><kbd data-bind="circle">1</kbd>
             </button>
             <button class="shape-button" type="button" data-shape="square" aria-pressed="false">
-              <span class="picker-shape picker-square" aria-hidden="true"></span><span>Square</span><kbd>2</kbd>
+              <span class="picker-shape picker-square" aria-hidden="true"></span><span>Square</span><kbd data-bind="square">2</kbd>
             </button>
             <button class="shape-button" type="button" data-shape="triangle" aria-pressed="false">
-              <span class="picker-shape picker-triangle" aria-hidden="true"></span><span>Triangle</span><kbd>3</kbd>
+              <span class="picker-shape picker-triangle" aria-hidden="true"></span><span>Triangle</span><kbd data-bind="triangle">3</kbd>
             </button>
           </div>
           <p class="buffer-status" id="bufferStatus" aria-live="polite" hidden></p>
@@ -69,15 +72,15 @@
           </div>
 
           <ul class="controls-list">
-            <li><span>Circle move</span><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span></li>
-            <li><span>Switch shape</span><span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span></li>
-            <li><span>Square jump</span><kbd>Space</kbd></li>
-            <li><span>Square block</span><span><kbd>K</kbd> / right click</span></li>
-            <li><span>Triangle attack</span><span><kbd>J</kbd> / left click</span></li>
+            <li><span>Circle move</span><span><kbd data-bind="left">A</kbd> <kbd data-bind="right">D</kbd> / <kbd data-bind="leftAlt">←</kbd> <kbd data-bind="rightAlt">→</kbd></span></li>
+            <li><span>Switch shape</span><span><kbd data-bind="circle">1</kbd> <kbd data-bind="square">2</kbd> <kbd data-bind="triangle">3</kbd></span></li>
+            <li><span>Square jump</span><kbd data-bind="jump">Space</kbd></li>
+            <li><span>Square block</span><span><kbd data-bind="block">K</kbd> / right click</span></li>
+            <li><span>Triangle attack</span><span><kbd data-bind="attack">J</kbd> / left click</span></li>
             <li><span>Square / triangle</span><span>Cannot accelerate</span></li>
           </ul>
 
-          <button class="reset-button" id="resetButton" type="button">Reset room <kbd>R</kbd></button>
+          <button class="reset-button" id="resetButton" type="button">Reset room <kbd data-bind="reset">R</kbd></button>
         </aside>
       </main>
 
@@ -86,6 +89,24 @@
         <span>Built for the AI Browser Game Jam</span>
       </footer>
     </div>
+
+    <dialog class="settings-dialog" id="settingsDialog" aria-labelledby="settingsTitle" aria-describedby="settingsDescription">
+      <div class="settings-header">
+        <div>
+          <p class="eyebrow">Settings</p>
+          <h2 id="settingsTitle">Keybinds</h2>
+        </div>
+        <button class="settings-close" id="closeSettingsButton" type="button" aria-label="Close settings">×</button>
+      </div>
+      <p class="settings-description" id="settingsDescription">Select a binding, then press a key. Changes save automatically. Mouse shortcuts remain left click to attack and right click to block.</p>
+      <div class="keybind-list" id="keybindList"></div>
+      <p class="settings-status" id="settingsStatus" aria-live="polite"></p>
+      <div class="settings-actions">
+        <button class="reset-button" id="resetKeybindsButton" type="button">Reset defaults</button>
+        <button class="button button-primary" id="doneSettingsButton" type="button">Done</button>
+      </div>
+    </dialog>
+    <script src="keybinds.js"></script>
     <script src="game.js"></script>
   </body>
 </html>
