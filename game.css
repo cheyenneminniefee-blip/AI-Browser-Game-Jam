@@ -191,6 +191,18 @@ canvas {
   border-left: 9px solid transparent;
 }
 
+.buffer-status {
+  margin: 12px 0 0;
+  color: var(--lime);
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+}
+
+.buffer-status[hidden] {
+  display: none;
+}
+
 .objective {
   margin: 24px 0;
   padding: 16px 0;
@@ -232,7 +244,7 @@ canvas {
 
 .controls-list li > span:last-child {
   text-align: right;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 kbd {

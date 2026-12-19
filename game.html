@@ -42,7 +42,7 @@
         <aside class="game-sidebar" aria-label="Game controls and status">
           <p class="eyebrow">Playable prototype</p>
           <h1>ShapeShift Gym</h1>
-          <p class="sidebar-intro">Only the circle can accelerate. Switch quickly to square or triangle while coasting with its momentum.</p>
+          <p class="sidebar-intro">Only the circle can accelerate. Other shapes coast; blocked switch requests queue until clearance.</p>
 
           <div class="hud" aria-live="polite">
             <div class="hud-item"><span>Shape</span><strong id="shapeLabel">Circle</strong></div>
@@ -61,6 +61,7 @@
               <span class="picker-shape picker-triangle" aria-hidden="true"></span><span>Triangle</span><kbd>3</kbd>
             </button>
           </div>
+          <p class="buffer-status" id="bufferStatus" aria-live="polite" hidden></p>
 
           <div class="objective">
             <span>Objective</span>
@@ -71,8 +72,8 @@
             <li><span>Circle move</span><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span></li>
             <li><span>Switch shape</span><span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span></li>
             <li><span>Square jump</span><kbd>Space</kbd></li>
-            <li><span>Square block</span><kbd>Shift</kbd></li>
-            <li><span>Triangle attack</span><kbd>J</kbd></li>
+            <li><span>Square block</span><span><kbd>K</kbd> / right click</span></li>
+            <li><span>Triangle attack</span><span><kbd>J</kbd> / left click</span></li>
             <li><span>Square / triangle</span><span>Cannot accelerate</span></li>
           </ul>
 

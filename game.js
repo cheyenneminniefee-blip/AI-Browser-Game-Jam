@@ -82,7 +82,8 @@
       particles: [],
       status: "playing",
       score: 0,
-      blocked: 0
+      blocked: 0,
+      switchBuffer: null
     };
   }
 
@@ -115,20 +116,33 @@
 
   function switchShape(state, nextShape) {
     const player = state.player;
-    if (state.status !== "playing" || !SHAPE_METRICS[nextShape] || player.shape === nextShape) {
+    if (state.status !== "playing" || !SHAPE_METRICS[nextShape]) {
+      return false;
+    }
+    if (player.shape === nextShape) {
+      state.switchBuffer = null;
       return false;
     }
     const current = SHAPE_METRICS[player.shape];
     const next = SHAPE_METRICS[nextShape];
     const nextY = player.onGround ? player.y + current.halfHeight - next.halfHeight : player.y;
     if (!canOccupy(nextShape, player.x, nextY)) {
+      state.switchBuffer = nextShape;
       return false;
     }
     player.shape = nextShape;
     player.y = nextY;
     player.blocking = false;
     player.morphFlash = 0.16;
+    state.switchBuffer = null;
     return true;
+  }
+
+  function processSwitchBuffer(state) {
+    if (!state.switchBuffer || state.status !== "playing") {
+      return;
+    }
+    switchShape(state, state.switchBuffer);
   }
 
   function tryJump(state) {
@@ -289,9 +303,11 @@
     player.morphFlash = Math.max(0, player.morphFlash - dt);
     const direction = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const canAccelerate = player.shape === "circle";
+    if (direction !== 0) {
+      player.facing = direction;
+    }
     if (canAccelerate && direction !== 0) {
       player.vx += direction * metrics.acceleration * dt * (player.onGround ? 1 : 0.65);
-      player.facing = direction;
     } else {
       const friction = player.onGround ? metrics.friction : metrics.airFriction;
       player.vx *= Math.pow(friction, dt * 60);
@@ -320,6 +336,7 @@
     } else {
       player.angularVelocity = 0;
     }
+    processSwitchBuffer(state);
   }
 
   function updateEnemies(state, dt) {
@@ -412,6 +429,7 @@
 
   function update(state, dt, input = {}) {
     if (state.status !== "playing") {
+      state.switchBuffer = null;
       updateParticles(state, dt);
       return;
     }
@@ -424,6 +442,9 @@
     const enemiesDefeated = state.enemies.every((enemy) => !enemy.alive);
     if (state.status === "playing" && atGoal && enemiesDefeated) {
       state.status = "won";
+    }
+    if (state.status !== "playing") {
+      state.switchBuffer = null;
     }
   }
 
@@ -460,6 +481,7 @@
     healthLabel: document.getElementById("healthLabel"),
     speedLabel: document.getElementById("speedLabel"),
     objectiveLabel: document.getElementById("objectiveLabel"),
+    bufferStatus: document.getElementById("bufferStatus"),
     message: document.getElementById("gameMessage"),
     messageEyebrow: document.getElementById("messageEyebrow"),
     messageTitle: document.getElementById("messageTitle"),
@@ -469,10 +491,24 @@
   };
   const shapeButtons = Array.from(document.querySelectorAll("[data-shape]"));
   const input = { left: false, right: false, block: false };
+  let keyboardBlock = false;
+  let mouseBlock = false;
   let state = createState();
   let shownStatus = "playing";
   let accumulator = 0;
   let previousTime = performance.now();
+
+  function syncBlock() {
+    input.block = keyboardBlock || mouseBlock;
+  }
+
+  function clearInput() {
+    input.left = false;
+    input.right = false;
+    keyboardBlock = false;
+    mouseBlock = false;
+    syncBlock();
+  }
 
   function showMessage(eyebrow, title, text) {
     ui.messageEyebrow.textContent = eyebrow;
@@ -501,6 +537,13 @@
     ui.healthLabel.textContent = `${player.health} / 3`;
     ui.speedLabel.textContent = String(Math.round(Math.abs(player.vx)));
     ui.objectiveLabel.textContent = getObjective();
+    if (state.switchBuffer) {
+      const queuedShape = state.switchBuffer;
+      ui.bufferStatus.hidden = false;
+      ui.bufferStatus.textContent = `Queued: ${queuedShape.charAt(0).toUpperCase() + queuedShape.slice(1)} — waiting for clearance`;
+    } else {
+      ui.bufferStatus.hidden = true;
+    }
     for (const button of shapeButtons) {
       const active = button.dataset.shape === player.shape;
       button.classList.toggle("active", active);
@@ -521,9 +564,7 @@
 
   function resetGame() {
     state = createState();
-    input.left = false;
-    input.right = false;
-    input.block = false;
+    clearInput();
     accumulator = 0;
     shownStatus = "playing";
     ui.message.hidden = true;
@@ -715,8 +756,9 @@
     if (mappedInput) {
       input[mappedInput] = true;
     }
-    if (event.code === "ShiftLeft" || event.code === "ShiftRight") {
-      input.block = true;
+    if (event.code === "KeyK") {
+      keyboardBlock = true;
+      syncBlock();
     }
     if (["ArrowLeft", "ArrowRight", "Space"].includes(event.code)) {
       event.preventDefault();
@@ -744,16 +786,32 @@
     if (mappedInput) {
       input[mappedInput] = false;
     }
-    if (event.code === "ShiftLeft" || event.code === "ShiftRight") {
-      input.block = false;
+    if (event.code === "KeyK") {
+      keyboardBlock = false;
+      syncBlock();
     }
   });
 
-  window.addEventListener("blur", () => {
-    input.left = false;
-    input.right = false;
-    input.block = false;
+  window.addEventListener("blur", clearInput);
+
+  canvas.addEventListener("mousedown", (event) => {
+    if (event.button === 0) {
+      tryAttack(state);
+    } else if (event.button === 2) {
+      mouseBlock = true;
+      syncBlock();
+      event.preventDefault();
+    }
   });
+
+  window.addEventListener("mouseup", (event) => {
+    if (event.button === 2) {
+      mouseBlock = false;
+      syncBlock();
+    }
+  });
+
+  canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 
   for (const button of shapeButtons) {
     button.addEventListener("click", () => switchShape(state, button.dataset.shape));
