@@ -36,13 +36,13 @@
               <button class="button button-primary" id="restartButton" type="button">Play again</button>
             </div>
           </div>
-          <p class="canvas-caption"><span class="status-dot" aria-hidden="true"></span> Prototype room · Defeat the sentry and reach the exit</p>
+          <p class="canvas-caption"><span class="status-dot" aria-hidden="true"></span> Prototype room · Circle → square → triangle → circle</p>
         </section>
 
         <aside class="game-sidebar" aria-label="Game controls and status">
           <p class="eyebrow">Playable prototype</p>
           <h1>ShapeShift Gym</h1>
-          <p class="sidebar-intro">Switch shapes without losing your momentum. The sentry guards the exit.</p>
+          <p class="sidebar-intro">Only the circle can accelerate. Switch quickly to square or triangle while coasting with its momentum.</p>
 
           <div class="hud" aria-live="polite">
             <div class="hud-item"><span>Shape</span><strong id="shapeLabel">Circle</strong></div>
@@ -68,12 +68,12 @@
           </div>
 
           <ul class="controls-list">
-            <li><span>Move</span><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span></li>
+            <li><span>Circle move</span><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span></li>
             <li><span>Switch shape</span><span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span></li>
             <li><span>Square jump</span><kbd>Space</kbd></li>
             <li><span>Square block</span><kbd>Shift</kbd></li>
             <li><span>Triangle attack</span><kbd>J</kbd></li>
-            <li><span>Circle</span><span>Rolls automatically</span></li>
+            <li><span>Square / triangle</span><span>Cannot accelerate</span></li>
           </ul>
 
           <button class="reset-button" id="resetButton" type="button">Reset room <kbd>R</kbd></button>

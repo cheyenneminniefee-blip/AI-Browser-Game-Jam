@@ -10,10 +10,9 @@
   const GOAL = { x: 1190, y: 580, w: 50, h: 70 };
   const PLATFORMS = [
     { x: 0, y: 650, w: 1280, h: 70 },
-    { x: 260, y: 520, w: 220, h: 24 },
-    { x: 590, y: 410, w: 220, h: 24 },
-    { x: 900, y: 530, w: 180, h: 24 },
-    { x: 400, y: 578, w: 170, h: 30 }
+    { x: 340, y: 578, w: 180, h: 30 },
+    { x: 710, y: 590, w: 42, h: 60 },
+    { x: 1080, y: 578, w: 70, h: 30 }
   ];
   const SHAPE_METRICS = {
     circle: {
@@ -28,18 +27,14 @@
     square: {
       halfWidth: 24,
       halfHeight: 24,
-      acceleration: 850,
-      maxSpeed: 300,
-      friction: 0.86,
-      airFriction: 0.995
+      friction: 0.997,
+      airFriction: 0.999
     },
     triangle: {
       halfWidth: 24,
       halfHeight: 24,
-      acceleration: 950,
-      maxSpeed: 340,
-      friction: 0.93,
-      airFriction: 0.997
+      friction: 0.997,
+      airFriction: 0.999
     }
   };
 
@@ -66,11 +61,12 @@
   function createEnemies() {
     return [
       {
-        x: 1000,
+        x: 930,
         y: PLATFORMS[0].y - 22,
         halfWidth: 22,
         halfHeight: 22,
-        health: 3,
+        health: 1,
+        maxHealth: 1,
         alive: true,
         fireTimer: 1.4,
         hitFlash: 0
@@ -292,7 +288,8 @@
     player.attackCooldown = Math.max(0, player.attackCooldown - dt);
     player.morphFlash = Math.max(0, player.morphFlash - dt);
     const direction = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    if (direction !== 0) {
+    const canAccelerate = player.shape === "circle";
+    if (canAccelerate && direction !== 0) {
       player.vx += direction * metrics.acceleration * dt * (player.onGround ? 1 : 0.65);
       player.facing = direction;
     } else {
@@ -303,9 +300,13 @@
       }
     }
     const speed = Math.abs(player.vx);
-    if (speed > metrics.maxSpeed) {
-      const nextSpeed = Math.max(metrics.maxSpeed, speed - 420 * dt);
-      player.vx = Math.sign(player.vx) * nextSpeed;
+    if (canAccelerate && speed > metrics.maxSpeed) {
+      if (direction !== 0 && Math.sign(player.vx) === direction) {
+        player.vx = direction * metrics.maxSpeed;
+      } else {
+        const nextSpeed = Math.max(metrics.maxSpeed, speed - 420 * dt);
+        player.vx = Math.sign(player.vx) * nextSpeed;
+      }
     }
     player.vy = Math.min(player.vy + GRAVITY * dt, MAX_FALL_SPEED);
     player.blocking = player.shape === "square" && Boolean(input.block);
@@ -480,12 +481,26 @@
     ui.message.hidden = false;
   }
 
+  function getObjective() {
+    const player = state.player;
+    if (state.enemies.some((enemy) => enemy.alive)) {
+      if (player.x < 330) {
+        return "Circle: roll through the tunnel";
+      }
+      if (player.x < 710) {
+        return "Square: jump the wall";
+      }
+      return "Triangle: defeat the sentry";
+    }
+    return "Circle: reach the exit";
+  }
+
   function updateUI() {
     const player = state.player;
     ui.shapeLabel.textContent = player.shape.charAt(0).toUpperCase() + player.shape.slice(1);
     ui.healthLabel.textContent = `${player.health} / 3`;
     ui.speedLabel.textContent = String(Math.round(Math.abs(player.vx)));
-    ui.objectiveLabel.textContent = state.enemies.some((enemy) => enemy.alive) ? "Defeat the sentry" : "Reach the exit";
+    ui.objectiveLabel.textContent = getObjective();
     for (const button of shapeButtons) {
       const active = button.dataset.shape === player.shape;
       button.classList.toggle("active", active);
@@ -582,7 +597,7 @@
       context.fillStyle = "#0d1020";
       context.fillRect(enemy.x - 22, enemy.y - 34, 44, 5);
       context.fillStyle = "#ff9b71";
-      context.fillRect(enemy.x - 22, enemy.y - 34, (44 * enemy.health) / 3, 5);
+      context.fillRect(enemy.x - 22, enemy.y - 34, (44 * enemy.health) / enemy.maxHealth, 5);
     }
   }
 
