@@ -1,0 +1,764 @@
+(() => {
+  "use strict";
+
+  const WIDTH = 1280;
+  const HEIGHT = 720;
+  const FIXED_STEP = 1 / 120;
+  const GRAVITY = 1800;
+  const JUMP_SPEED = 720;
+  const MAX_FALL_SPEED = 900;
+  const GOAL = { x: 1190, y: 580, w: 50, h: 70 };
+  const PLATFORMS = [
+    { x: 0, y: 650, w: 1280, h: 70 },
+    { x: 260, y: 520, w: 220, h: 24 },
+    { x: 590, y: 410, w: 220, h: 24 },
+    { x: 900, y: 530, w: 180, h: 24 },
+    { x: 400, y: 578, w: 170, h: 30 }
+  ];
+  const SHAPE_METRICS = {
+    circle: {
+      halfWidth: 18,
+      halfHeight: 18,
+      radius: 18,
+      acceleration: 1100,
+      maxSpeed: 430,
+      friction: 0.992,
+      airFriction: 0.999
+    },
+    square: {
+      halfWidth: 24,
+      halfHeight: 24,
+      acceleration: 850,
+      maxSpeed: 300,
+      friction: 0.86,
+      airFriction: 0.995
+    },
+    triangle: {
+      halfWidth: 24,
+      halfHeight: 24,
+      acceleration: 950,
+      maxSpeed: 340,
+      friction: 0.93,
+      airFriction: 0.997
+    }
+  };
+
+  function createPlayer() {
+    return {
+      x: 120,
+      y: PLATFORMS[0].y - SHAPE_METRICS.circle.halfHeight,
+      vx: 0,
+      vy: 0,
+      shape: "circle",
+      facing: 1,
+      onGround: true,
+      angle: 0,
+      angularVelocity: 0,
+      health: 3,
+      invulnerable: 0,
+      attackTimer: 0,
+      attackCooldown: 0,
+      morphFlash: 0,
+      blocking: false
+    };
+  }
+
+  function createEnemies() {
+    return [
+      {
+        x: 1000,
+        y: PLATFORMS[0].y - 22,
+        halfWidth: 22,
+        halfHeight: 22,
+        health: 3,
+        alive: true,
+        fireTimer: 1.4,
+        hitFlash: 0
+      }
+    ];
+  }
+
+  function createState() {
+    return {
+      player: createPlayer(),
+      enemies: createEnemies(),
+      bullets: [],
+      particles: [],
+      status: "playing",
+      score: 0,
+      blocked: 0
+    };
+  }
+
+  function getBounds(shape, x, y) {
+    const metrics = SHAPE_METRICS[shape];
+    return {
+      left: x - metrics.halfWidth,
+      right: x + metrics.halfWidth,
+      top: y - metrics.halfHeight,
+      bottom: y + metrics.halfHeight
+    };
+  }
+
+  function boundsOverlap(bounds, rect) {
+    return (
+      bounds.left < rect.x + rect.w &&
+      bounds.right > rect.x &&
+      bounds.top < rect.y + rect.h &&
+      bounds.bottom > rect.y
+    );
+  }
+
+  function canOccupy(shape, x, y) {
+    const bounds = getBounds(shape, x, y);
+    if (bounds.left < 0 || bounds.right > WIDTH || bounds.top < 0 || bounds.bottom > HEIGHT) {
+      return false;
+    }
+    return !PLATFORMS.some((platform) => boundsOverlap(bounds, platform));
+  }
+
+  function switchShape(state, nextShape) {
+    const player = state.player;
+    if (state.status !== "playing" || !SHAPE_METRICS[nextShape] || player.shape === nextShape) {
+      return false;
+    }
+    const current = SHAPE_METRICS[player.shape];
+    const next = SHAPE_METRICS[nextShape];
+    const nextY = player.onGround ? player.y + current.halfHeight - next.halfHeight : player.y;
+    if (!canOccupy(nextShape, player.x, nextY)) {
+      return false;
+    }
+    player.shape = nextShape;
+    player.y = nextY;
+    player.blocking = false;
+    player.morphFlash = 0.16;
+    return true;
+  }
+
+  function tryJump(state) {
+    const player = state.player;
+    if (state.status !== "playing" || player.shape !== "square" || !player.onGround) {
+      return false;
+    }
+    player.vy = -JUMP_SPEED;
+    player.onGround = false;
+    return true;
+  }
+
+  function spawnParticles(state, x, y, color, count = 8) {
+    for (let index = 0; index < count; index += 1) {
+      const angle = (Math.PI * 2 * index) / count;
+      state.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * 120,
+        vy: Math.sin(angle) * 120,
+        life: 0.35,
+        maxLife: 0.35,
+        color,
+        size: 4
+      });
+    }
+  }
+
+  function tryAttack(state) {
+    const player = state.player;
+    if (state.status !== "playing" || player.shape !== "triangle" || player.attackCooldown > 0) {
+      return false;
+    }
+    player.attackTimer = 0.18;
+    player.attackCooldown = 0.36;
+    for (const enemy of state.enemies) {
+      if (!enemy.alive) {
+        continue;
+      }
+      const distanceX = enemy.x - player.x;
+      const inFront = distanceX * player.facing >= 0;
+      if (inFront && Math.abs(distanceX) <= 95 && Math.abs(enemy.y - player.y) <= 70) {
+        enemy.health -= 1;
+        enemy.hitFlash = 0.16;
+        spawnParticles(state, enemy.x, enemy.y, "#ff9b71");
+        if (enemy.health <= 0) {
+          enemy.alive = false;
+          state.score += 100;
+          state.bullets = [];
+        }
+      }
+    }
+    return true;
+  }
+
+  function damagePlayer(state, sourceX) {
+    const player = state.player;
+    if (state.status !== "playing" || player.invulnerable > 0) {
+      return;
+    }
+    player.health -= 1;
+    player.invulnerable = 1;
+    player.vx = (player.x < sourceX ? -1 : 1) * 180;
+    player.vy = -220;
+    player.onGround = false;
+    spawnParticles(state, player.x, player.y, "#f4f6fb");
+    if (player.health <= 0) {
+      player.health = 0;
+      state.status = "dead";
+    }
+  }
+
+  function moveHorizontal(state, dt) {
+    const player = state.player;
+    const metrics = SHAPE_METRICS[player.shape];
+    const previousX = player.x;
+    player.x += player.vx * dt;
+    let bounds = getBounds(player.shape, player.x, player.y);
+    for (const platform of PLATFORMS) {
+      if (!boundsOverlap(bounds, platform)) {
+        continue;
+      }
+      if (player.vx > 0 && previousX + metrics.halfWidth <= platform.x + 0.001) {
+        player.x = platform.x - metrics.halfWidth;
+      } else if (player.vx < 0 && previousX - metrics.halfWidth >= platform.x + platform.w - 0.001) {
+        player.x = platform.x + platform.w + metrics.halfWidth;
+      } else {
+        const moveLeft = bounds.right - platform.x;
+        const moveRight = platform.x + platform.w - bounds.left;
+        if (moveLeft < moveRight) {
+          player.x -= moveLeft;
+        } else {
+          player.x += moveRight;
+        }
+      }
+      player.vx = 0;
+      bounds = getBounds(player.shape, player.x, player.y);
+    }
+    if (player.x < metrics.halfWidth) {
+      player.x = metrics.halfWidth;
+      if (player.vx < 0) {
+        player.vx = 0;
+      }
+    }
+    if (player.x > WIDTH - metrics.halfWidth) {
+      player.x = WIDTH - metrics.halfWidth;
+      if (player.vx > 0) {
+        player.vx = 0;
+      }
+    }
+  }
+
+  function moveVertical(state, dt) {
+    const player = state.player;
+    const metrics = SHAPE_METRICS[player.shape];
+    const previousY = player.y;
+    player.y += player.vy * dt;
+    player.onGround = false;
+    let bounds = getBounds(player.shape, player.x, player.y);
+    for (const platform of PLATFORMS) {
+      if (!boundsOverlap(bounds, platform)) {
+        continue;
+      }
+      if (player.vy >= 0 && previousY + metrics.halfHeight <= platform.y + 0.001) {
+        player.y = platform.y - metrics.halfHeight;
+        player.vy = 0;
+        player.onGround = true;
+      } else if (player.vy < 0 && previousY - metrics.halfHeight >= platform.y + platform.h - 0.001) {
+        player.y = platform.y + platform.h + metrics.halfHeight;
+        player.vy = 0;
+      } else {
+        const moveUp = bounds.bottom - platform.y;
+        const moveDown = platform.y + platform.h - bounds.top;
+        if (player.vy >= 0 || moveUp < moveDown) {
+          player.y -= moveUp;
+          player.onGround = true;
+        } else {
+          player.y += moveDown;
+        }
+        player.vy = 0;
+      }
+      bounds = getBounds(player.shape, player.x, player.y);
+    }
+    if (player.y < metrics.halfHeight) {
+      player.y = metrics.halfHeight;
+      if (player.vy < 0) {
+        player.vy = 0;
+      }
+    }
+  }
+
+  function updatePlayer(state, dt, input = {}) {
+    const player = state.player;
+    const metrics = SHAPE_METRICS[player.shape];
+    player.invulnerable = Math.max(0, player.invulnerable - dt);
+    player.attackTimer = Math.max(0, player.attackTimer - dt);
+    player.attackCooldown = Math.max(0, player.attackCooldown - dt);
+    player.morphFlash = Math.max(0, player.morphFlash - dt);
+    const direction = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    if (direction !== 0) {
+      player.vx += direction * metrics.acceleration * dt * (player.onGround ? 1 : 0.65);
+      player.facing = direction;
+    } else {
+      const friction = player.onGround ? metrics.friction : metrics.airFriction;
+      player.vx *= Math.pow(friction, dt * 60);
+      if (Math.abs(player.vx) < 0.5) {
+        player.vx = 0;
+      }
+    }
+    const speed = Math.abs(player.vx);
+    if (speed > metrics.maxSpeed) {
+      const nextSpeed = Math.max(metrics.maxSpeed, speed - 420 * dt);
+      player.vx = Math.sign(player.vx) * nextSpeed;
+    }
+    player.vy = Math.min(player.vy + GRAVITY * dt, MAX_FALL_SPEED);
+    player.blocking = player.shape === "square" && Boolean(input.block);
+    moveHorizontal(state, dt);
+    moveVertical(state, dt);
+    if (player.shape === "circle") {
+      if (player.onGround) {
+        player.angularVelocity = player.vx / metrics.radius;
+      }
+      player.angle = (player.angle + player.angularVelocity * dt) % (Math.PI * 2);
+    } else {
+      player.angularVelocity = 0;
+    }
+  }
+
+  function updateEnemies(state, dt) {
+    const player = state.player;
+    for (const enemy of state.enemies) {
+      if (!enemy.alive) {
+        continue;
+      }
+      enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
+      enemy.fireTimer -= dt;
+      if (enemy.fireTimer > 0) {
+        continue;
+      }
+      const distanceX = player.x - enemy.x;
+      const distanceY = player.y - enemy.y;
+      const distance = Math.hypot(distanceX, distanceY);
+      if (distance > 0 && distance < 780) {
+        const speed = 260;
+        state.bullets.push({
+          x: enemy.x + Math.sign(distanceX || 1) * 26,
+          y: enemy.y - 8,
+          vx: (distanceX / distance) * speed,
+          vy: (distanceY / distance) * speed,
+          life: 4,
+          radius: 6
+        });
+      }
+      enemy.fireTimer = 1.7;
+    }
+  }
+
+  function updateBullets(state, dt) {
+    const player = state.player;
+    for (const bullet of state.bullets) {
+      bullet.x += bullet.vx * dt;
+      bullet.y += bullet.vy * dt;
+      bullet.life -= dt;
+      if (
+        bullet.life <= 0 ||
+        bullet.x < 0 ||
+        bullet.x > WIDTH ||
+        bullet.y < 0 ||
+        bullet.y > HEIGHT
+      ) {
+        bullet.dead = true;
+        continue;
+      }
+      const hitPlatform = PLATFORMS.some(
+        (platform) =>
+          bullet.x > platform.x &&
+          bullet.x < platform.x + platform.w &&
+          bullet.y > platform.y &&
+          bullet.y < platform.y + platform.h
+      );
+      if (hitPlatform) {
+        bullet.dead = true;
+        continue;
+      }
+      const bounds = getBounds(player.shape, player.x, player.y);
+      const hitPlayer =
+        bullet.x + bullet.radius > bounds.left &&
+        bullet.x - bullet.radius < bounds.right &&
+        bullet.y + bullet.radius > bounds.top &&
+        bullet.y - bullet.radius < bounds.bottom;
+      if (!hitPlayer) {
+        continue;
+      }
+      bullet.dead = true;
+      const fromFront = (bullet.x - player.x) * player.facing >= 0;
+      if (player.shape === "square" && player.blocking && fromFront) {
+        state.blocked += 1;
+        spawnParticles(state, bullet.x, bullet.y, "#72e4f5", 6);
+      } else {
+        damagePlayer(state, bullet.x);
+      }
+    }
+    state.bullets = state.bullets.filter((bullet) => !bullet.dead);
+  }
+
+  function updateParticles(state, dt) {
+    for (const particle of state.particles) {
+      particle.life -= dt;
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.vy += 500 * dt;
+      particle.vx *= Math.pow(0.98, dt * 60);
+    }
+    state.particles = state.particles.filter((particle) => particle.life > 0);
+  }
+
+  function update(state, dt, input = {}) {
+    if (state.status !== "playing") {
+      updateParticles(state, dt);
+      return;
+    }
+    updatePlayer(state, dt, input);
+    updateEnemies(state, dt);
+    updateBullets(state, dt);
+    updateParticles(state, dt);
+    const playerBounds = getBounds(state.player.shape, state.player.x, state.player.y);
+    const atGoal = boundsOverlap(playerBounds, GOAL);
+    const enemiesDefeated = state.enemies.every((enemy) => !enemy.alive);
+    if (state.status === "playing" && atGoal && enemiesDefeated) {
+      state.status = "won";
+    }
+  }
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = {
+      WIDTH,
+      HEIGHT,
+      PLATFORMS,
+      SHAPE_METRICS,
+      createState,
+      getBounds,
+      canOccupy,
+      switchShape,
+      tryJump,
+      tryAttack,
+      updatePlayer,
+      updateEnemies,
+      updateBullets,
+      update
+    };
+    return;
+  }
+
+  const canvas = document.getElementById("gameCanvas");
+  if (!canvas) {
+    return;
+  }
+  const context = canvas.getContext("2d");
+  if (!context) {
+    return;
+  }
+  const ui = {
+    shapeLabel: document.getElementById("shapeLabel"),
+    healthLabel: document.getElementById("healthLabel"),
+    speedLabel: document.getElementById("speedLabel"),
+    objectiveLabel: document.getElementById("objectiveLabel"),
+    message: document.getElementById("gameMessage"),
+    messageEyebrow: document.getElementById("messageEyebrow"),
+    messageTitle: document.getElementById("messageTitle"),
+    messageText: document.getElementById("messageText"),
+    restartButton: document.getElementById("restartButton"),
+    resetButton: document.getElementById("resetButton")
+  };
+  const shapeButtons = Array.from(document.querySelectorAll("[data-shape]"));
+  const input = { left: false, right: false, block: false };
+  let state = createState();
+  let shownStatus = "playing";
+  let accumulator = 0;
+  let previousTime = performance.now();
+
+  function showMessage(eyebrow, title, text) {
+    ui.messageEyebrow.textContent = eyebrow;
+    ui.messageTitle.textContent = title;
+    ui.messageText.textContent = text;
+    ui.message.hidden = false;
+  }
+
+  function updateUI() {
+    const player = state.player;
+    ui.shapeLabel.textContent = player.shape.charAt(0).toUpperCase() + player.shape.slice(1);
+    ui.healthLabel.textContent = `${player.health} / 3`;
+    ui.speedLabel.textContent = String(Math.round(Math.abs(player.vx)));
+    ui.objectiveLabel.textContent = state.enemies.some((enemy) => enemy.alive) ? "Defeat the sentry" : "Reach the exit";
+    for (const button of shapeButtons) {
+      const active = button.dataset.shape === player.shape;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
+    if (state.status !== shownStatus) {
+      if (state.status === "won") {
+        showMessage("Prototype complete", "Room clear!", "You defeated the sentry and reached the exit.");
+      } else if (state.status === "dead") {
+        showMessage("Run ended", "Try again", "The sentry got the better of you. Reset the room and try a different shape sequence.");
+      }
+      shownStatus = state.status;
+    }
+    if (state.status === "playing") {
+      ui.message.hidden = true;
+    }
+  }
+
+  function resetGame() {
+    state = createState();
+    input.left = false;
+    input.right = false;
+    input.block = false;
+    accumulator = 0;
+    shownStatus = "playing";
+    ui.message.hidden = true;
+    updateUI();
+  }
+
+  function drawBackground() {
+    const gradient = context.createLinearGradient(0, 0, 0, HEIGHT);
+    gradient.addColorStop(0, "#11172b");
+    gradient.addColorStop(1, "#0d1020");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, WIDTH, HEIGHT);
+    context.strokeStyle = "rgba(255, 255, 255, 0.035)";
+    context.lineWidth = 1;
+    for (let x = 0; x <= WIDTH; x += 64) {
+      context.beginPath();
+      context.moveTo(x, 0);
+      context.lineTo(x, HEIGHT);
+      context.stroke();
+    }
+    for (let y = 0; y <= HEIGHT; y += 64) {
+      context.beginPath();
+      context.moveTo(0, y);
+      context.lineTo(WIDTH, y);
+      context.stroke();
+    }
+  }
+
+  function drawPlatforms() {
+    for (const platform of PLATFORMS) {
+      context.fillStyle = "#252e47";
+      context.fillRect(platform.x, platform.y, platform.w, platform.h);
+      context.fillStyle = "#3a4562";
+      context.fillRect(platform.x, platform.y, platform.w, 4);
+    }
+  }
+
+  function drawGoal() {
+    const unlocked = state.enemies.every((enemy) => !enemy.alive);
+    context.save();
+    context.fillStyle = unlocked ? "rgba(198, 245, 111, 0.14)" : "rgba(164, 172, 194, 0.08)";
+    context.fillRect(GOAL.x, GOAL.y, GOAL.w, GOAL.h);
+    context.strokeStyle = unlocked ? "#c6f56f" : "#596079";
+    context.lineWidth = 4;
+    context.strokeRect(GOAL.x, GOAL.y, GOAL.w, GOAL.h);
+    context.fillStyle = unlocked ? "#c6f56f" : "#a4acc2";
+    context.font = "14px monospace";
+    context.textAlign = "center";
+    context.fillText(unlocked ? "EXIT" : "LOCKED", GOAL.x + GOAL.w / 2, GOAL.y - 12);
+    context.restore();
+  }
+
+  function drawEnemies() {
+    for (const enemy of state.enemies) {
+      if (!enemy.alive) {
+        continue;
+      }
+      context.save();
+      context.translate(enemy.x, enemy.y);
+      if (enemy.hitFlash > 0) {
+        context.globalAlpha = 0.45;
+      }
+      context.fillStyle = "#ff9b71";
+      context.fillRect(-22, -22, 44, 44);
+      context.fillStyle = "#0d1020";
+      context.fillRect(-12, -8, 24, 8);
+      context.fillStyle = "#f4f6fb";
+      context.fillRect(-8, -6, 5, 4);
+      context.fillRect(3, -6, 5, 4);
+      context.restore();
+      context.fillStyle = "#0d1020";
+      context.fillRect(enemy.x - 22, enemy.y - 34, 44, 5);
+      context.fillStyle = "#ff9b71";
+      context.fillRect(enemy.x - 22, enemy.y - 34, (44 * enemy.health) / 3, 5);
+    }
+  }
+
+  function drawBullets() {
+    context.fillStyle = "#72e4f5";
+    for (const bullet of state.bullets) {
+      context.beginPath();
+      context.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+
+  function drawParticles() {
+    for (const particle of state.particles) {
+      context.save();
+      context.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+      context.fillStyle = particle.color;
+      context.fillRect(particle.x - particle.size / 2, particle.y - particle.size / 2, particle.size, particle.size);
+      context.restore();
+    }
+  }
+
+  function drawPlayer() {
+    const player = state.player;
+    const metrics = SHAPE_METRICS[player.shape];
+    context.save();
+    if (player.invulnerable > 0 && Math.floor(player.invulnerable * 12) % 2 === 0) {
+      context.globalAlpha = 0.35;
+    }
+    if (player.morphFlash > 0) {
+      context.strokeStyle = "#f4f6fb";
+      context.globalAlpha = player.morphFlash / 0.16;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(player.x, player.y, 34, 0, Math.PI * 2);
+      context.stroke();
+      context.globalAlpha = 1;
+    }
+    context.translate(player.x, player.y);
+    if (player.shape === "circle") {
+      context.rotate(player.angle);
+      context.fillStyle = "#c6f56f";
+      context.beginPath();
+      context.arc(0, 0, metrics.radius, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = "#0d1020";
+      context.lineWidth = 3;
+      context.beginPath();
+      context.moveTo(0, 0);
+      context.lineTo(metrics.radius - 4, 0);
+      context.stroke();
+      context.fillStyle = "#0d1020";
+      context.beginPath();
+      context.arc(0, 0, 4, 0, Math.PI * 2);
+      context.fill();
+    } else if (player.shape === "square") {
+      context.fillStyle = "#72e4f5";
+      context.fillRect(-metrics.halfWidth, -metrics.halfHeight, metrics.halfWidth * 2, metrics.halfHeight * 2);
+      context.strokeStyle = "#0d1020";
+      context.lineWidth = 3;
+      context.strokeRect(-metrics.halfWidth, -metrics.halfHeight, metrics.halfWidth * 2, metrics.halfHeight * 2);
+      if (player.blocking) {
+        context.strokeStyle = "#f4f6fb";
+        context.lineWidth = 5;
+        context.beginPath();
+        if (player.facing === 1) {
+          context.arc(0, 0, 34, -Math.PI / 2, Math.PI / 2);
+        } else {
+          context.arc(0, 0, 34, Math.PI / 2, (Math.PI * 3) / 2);
+        }
+        context.stroke();
+      }
+    } else {
+      context.scale(player.facing, 1);
+      context.fillStyle = "#ff9b71";
+      context.beginPath();
+      context.moveTo(28, 0);
+      context.lineTo(-20, -24);
+      context.lineTo(-20, 24);
+      context.closePath();
+      context.fill();
+      context.strokeStyle = "#0d1020";
+      context.lineWidth = 3;
+      context.stroke();
+      if (player.attackTimer > 0) {
+        context.strokeStyle = "#f4f6fb";
+        context.lineWidth = 4;
+        context.beginPath();
+        context.arc(0, 0, 65, -0.8, 0.8);
+        context.stroke();
+      }
+    }
+    context.restore();
+  }
+
+  function draw() {
+    drawBackground();
+    drawGoal();
+    drawPlatforms();
+    drawEnemies();
+    drawBullets();
+    drawParticles();
+    drawPlayer();
+  }
+
+  const keyInputs = {
+    ArrowLeft: "left",
+    KeyA: "left",
+    ArrowRight: "right",
+    KeyD: "right"
+  };
+
+  window.addEventListener("keydown", (event) => {
+    const mappedInput = keyInputs[event.code];
+    if (mappedInput) {
+      input[mappedInput] = true;
+    }
+    if (event.code === "ShiftLeft" || event.code === "ShiftRight") {
+      input.block = true;
+    }
+    if (["ArrowLeft", "ArrowRight", "Space"].includes(event.code)) {
+      event.preventDefault();
+    }
+    if (event.repeat) {
+      return;
+    }
+    if (event.code === "Digit1") {
+      switchShape(state, "circle");
+    } else if (event.code === "Digit2") {
+      switchShape(state, "square");
+    } else if (event.code === "Digit3") {
+      switchShape(state, "triangle");
+    } else if (event.code === "Space") {
+      tryJump(state);
+    } else if (event.code === "KeyJ") {
+      tryAttack(state);
+    } else if (event.code === "KeyR") {
+      resetGame();
+    }
+  });
+
+  window.addEventListener("keyup", (event) => {
+    const mappedInput = keyInputs[event.code];
+    if (mappedInput) {
+      input[mappedInput] = false;
+    }
+    if (event.code === "ShiftLeft" || event.code === "ShiftRight") {
+      input.block = false;
+    }
+  });
+
+  window.addEventListener("blur", () => {
+    input.left = false;
+    input.right = false;
+    input.block = false;
+  });
+
+  for (const button of shapeButtons) {
+    button.addEventListener("click", () => switchShape(state, button.dataset.shape));
+  }
+  ui.restartButton.addEventListener("click", resetGame);
+  ui.resetButton.addEventListener("click", resetGame);
+
+  function frame(time) {
+    const elapsed = Math.min((time - previousTime) / 1000, 0.05);
+    previousTime = time;
+    accumulator += elapsed;
+    while (accumulator >= FIXED_STEP) {
+      update(state, FIXED_STEP, input);
+      accumulator -= FIXED_STEP;
+    }
+    draw();
+    updateUI();
+    requestAnimationFrame(frame);
+  }
+
+  updateUI();
+  requestAnimationFrame(frame);
+})();

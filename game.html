@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Play the ShapeShift Gym browser game prototype." />
+    <meta name="theme-color" content="#0d1020" />
+    <title>Play ShapeShift Gym — Prototype</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="game.css" />
+  </head>
+  <body class="game-body">
+    <div class="site-shell game-shell">
+      <header class="site-header">
+        <a class="brand" href="index.html" aria-label="ShapeShift Gym homepage">
+          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="#c6f56f" />
+            <rect x="21" y="4" width="14" height="14" rx="2" fill="#72e4f5" transform="rotate(12 28 11)" />
+            <polygon points="20,35 27,21 34,35" fill="#ff9b71" />
+          </svg>
+          <span>ShapeShift <strong>Gym</strong></span>
+        </a>
+        <a class="back-link" href="index.html">← Homepage</a>
+      </header>
+
+      <main class="game-layout">
+        <section class="game-stage" aria-label="ShapeShift Gym prototype">
+          <div class="canvas-wrap">
+            <canvas id="gameCanvas" width="1280" height="720" aria-label="2D platformer game canvas">
+              Your browser does not support canvas.
+            </canvas>
+            <div class="game-message" id="gameMessage" aria-live="polite" hidden>
+              <p class="eyebrow" id="messageEyebrow">Prototype complete</p>
+              <h2 id="messageTitle">Room clear!</h2>
+              <p id="messageText">You defeated the sentry and reached the exit.</p>
+              <button class="button button-primary" id="restartButton" type="button">Play again</button>
+            </div>
+          </div>
+          <p class="canvas-caption"><span class="status-dot" aria-hidden="true"></span> Prototype room · Defeat the sentry and reach the exit</p>
+        </section>
+
+        <aside class="game-sidebar" aria-label="Game controls and status">
+          <p class="eyebrow">Playable prototype</p>
+          <h1>ShapeShift Gym</h1>
+          <p class="sidebar-intro">Switch shapes without losing your momentum. The sentry guards the exit.</p>
+
+          <div class="hud" aria-live="polite">
+            <div class="hud-item"><span>Shape</span><strong id="shapeLabel">Circle</strong></div>
+            <div class="hud-item"><span>Health</span><strong id="healthLabel">3 / 3</strong></div>
+            <div class="hud-item"><span>Speed</span><strong id="speedLabel">0</strong></div>
+          </div>
+
+          <div class="shape-picker" aria-label="Choose a shape">
+            <button class="shape-button active" type="button" data-shape="circle" aria-pressed="true">
+              <span class="picker-shape picker-circle" aria-hidden="true"></span><span>Circle</span><kbd>1</kbd>
+            </button>
+            <button class="shape-button" type="button" data-shape="square" aria-pressed="false">
+              <span class="picker-shape picker-square" aria-hidden="true"></span><span>Square</span><kbd>2</kbd>
+            </button>
+            <button class="shape-button" type="button" data-shape="triangle" aria-pressed="false">
+              <span class="picker-shape picker-triangle" aria-hidden="true"></span><span>Triangle</span><kbd>3</kbd>
+            </button>
+          </div>
+
+          <div class="objective">
+            <span>Objective</span>
+            <p id="objectiveLabel">Defeat the sentry</p>
+          </div>
+
+          <ul class="controls-list">
+            <li><span>Move</span><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span></li>
+            <li><span>Switch shape</span><span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span></li>
+            <li><span>Square jump</span><kbd>Space</kbd></li>
+            <li><span>Square block</span><kbd>Shift</kbd></li>
+            <li><span>Triangle attack</span><kbd>J</kbd></li>
+            <li><span>Circle</span><span>Rolls automatically</span></li>
+          </ul>
+
+          <button class="reset-button" id="resetButton" type="button">Reset room <kbd>R</kbd></button>
+        </aside>
+      </main>
+
+      <footer class="site-footer">
+        <span>ShapeShift Gym · Prototype</span>
+        <span>Built for the AI Browser Game Jam</span>
+      </footer>
+    </div>
+    <script src="game.js"></script>
+  </body>
+</html>

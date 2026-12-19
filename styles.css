@@ -164,6 +164,19 @@ h1 span {
   cursor: not-allowed;
 }
 
+.button-primary {
+  border-color: var(--lime);
+  background: var(--lime);
+  color: var(--bg);
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button-primary:hover {
+  background: #d7ff8f;
+}
+
 .text-link {
   color: var(--text);
   font-size: 0.9rem;
