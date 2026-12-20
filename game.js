@@ -85,6 +85,7 @@
       levelIndex: safeIndex,
       levelId: level.id,
       levelName: level.name,
+      width: level.width || WIDTH,
       platforms: level.platforms.map((platform) => ({ ...platform })),
       goal: { ...level.goal },
       player: createPlayer(level),
@@ -101,6 +102,10 @@
   function getNextLevelIndex(levelIndex) {
     const nextLevels = levelManager.getNextLevels(levelIndex);
     return nextLevels.length > 0 ? levelManager.LEVELS.indexOf(nextLevels[0]) : 0;
+  }
+
+  function getCameraX(playerX, levelWidth) {
+    return Math.max(0, Math.min(levelWidth - WIDTH, playerX - WIDTH * 0.42));
   }
 
   function getBounds(shape, x, y) {
@@ -122,9 +127,9 @@
     );
   }
 
-  function canOccupy(shape, x, y, platforms = levelManager.getLevel(0).platforms) {
+  function canOccupy(shape, x, y, platforms = levelManager.getLevel(0).platforms, levelWidth = WIDTH) {
     const bounds = getBounds(shape, x, y);
-    if (bounds.left < 0 || bounds.right > WIDTH || bounds.top < 0 || bounds.bottom > HEIGHT) {
+    if (bounds.left < 0 || bounds.right > levelWidth || bounds.top < 0 || bounds.bottom > HEIGHT) {
       return false;
     }
     return !platforms.some((platform) => boundsOverlap(bounds, platform));
@@ -142,7 +147,7 @@
     const current = SHAPE_METRICS[player.shape];
     const next = SHAPE_METRICS[nextShape];
     const nextY = player.onGround ? player.y + current.halfHeight - next.halfHeight : player.y;
-    if (!canOccupy(nextShape, player.x, nextY, state.platforms)) {
+    if (!canOccupy(nextShape, player.x, nextY, state.platforms, state.width)) {
       state.switchBuffer = nextShape;
       return false;
     }
@@ -263,8 +268,8 @@
         player.vx = 0;
       }
     }
-    if (player.x > WIDTH - metrics.halfWidth) {
-      player.x = WIDTH - metrics.halfWidth;
+    if (player.x > (state.width || WIDTH) - metrics.halfWidth) {
+      player.x = (state.width || WIDTH) - metrics.halfWidth;
       if (player.vx > 0) {
         player.vx = 0;
       }
@@ -394,7 +399,7 @@
       if (
         bullet.life <= 0 ||
         bullet.x < 0 ||
-        bullet.x > WIDTH ||
+        bullet.x > (state.width || WIDTH) ||
         bullet.y < 0 ||
         bullet.y > HEIGHT
       ) {
@@ -473,6 +478,7 @@
       SHAPE_METRICS,
       createState,
       getNextLevelIndex,
+      getCameraX,
       getBounds,
       canOccupy,
       switchShape,
@@ -531,6 +537,7 @@
   let shownStatus = "playing";
   let accumulator = 0;
   let previousTime = performance.now();
+  let cameraX = 0;
 
   function syncBlock() {
     input.block = keyboardBlock || mouseBlock;
@@ -699,6 +706,7 @@
     for (const upgradeId of runUpgrades) {
       upgradeManager.applyUpgrade(state.player, upgradeId);
     }
+    updateCamera();
     clearInput();
     hideUpgradeDraft();
     hideRoomMap();
@@ -731,6 +739,10 @@
     startLevel(nextLevels.length === 0 ? 0 : getNextLevelIndex(state.levelIndex));
   }
 
+  function updateCamera() {
+    cameraX = getCameraX(state.player.x, state.width || WIDTH);
+  }
+
   function drawBackground() {
     const gradient = context.createLinearGradient(0, 0, 0, HEIGHT);
     gradient.addColorStop(0, "#11172b");
@@ -739,7 +751,8 @@
     context.fillRect(0, 0, WIDTH, HEIGHT);
     context.strokeStyle = "rgba(255, 255, 255, 0.035)";
     context.lineWidth = 1;
-    for (let x = 0; x <= WIDTH; x += 64) {
+    const offset = (cameraX * 0.25) % 64;
+    for (let x = -offset; x <= WIDTH; x += 64) {
       context.beginPath();
       context.moveTo(x, 0);
       context.lineTo(x, HEIGHT);
@@ -900,12 +913,15 @@
 
   function draw() {
     drawBackground();
+    context.save();
+    context.translate(-cameraX, 0);
     drawGoal();
     drawPlatforms();
     drawEnemies();
     drawBullets();
     drawParticles();
     drawPlayer();
+    context.restore();
   }
 
   function getMappedInput(code) {
@@ -1133,11 +1149,13 @@
         accumulator -= FIXED_STEP;
       }
     }
+    updateCamera();
     draw();
     updateUI();
     requestAnimationFrame(frame);
   }
 
+  updateCamera();
   updateUI();
   requestAnimationFrame(frame);
 })();

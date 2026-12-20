@@ -3,6 +3,8 @@
 
   const FLOOR = { x: 0, y: 650, w: 1280, h: 70 };
   const GOAL = { x: 1190, y: 580, w: 50, h: 70 };
+  const makeFloor = (width) => ({ x: 0, y: 650, w: width, h: 70 });
+  const makeGoal = (width) => ({ x: width - 90, y: 580, w: 50, h: 70 });
   const LEVELS = [
     {
       id: "momentum-gym",
@@ -16,7 +18,7 @@
       ],
       goal: GOAL,
       spawn: { x: 120, shape: "circle" },
-      next: ["low-and-high", "shape-gauntlet", "precision-circuit", "crossfire"],
+      next: ["low-and-high", "shape-gauntlet", "precision-circuit", "crossfire", "grand-circuit"],
       enemies: [{ x: 930, health: 1, fireTimer: 1.4 }]
     },
     {
@@ -31,7 +33,7 @@
       ],
       goal: GOAL,
       spawn: { x: 100, shape: "circle" },
-      next: ["shape-gauntlet", "high-wire"],
+      next: ["shape-gauntlet", "high-wire", "skyline-expanse"],
       enemies: [{ x: 820, health: 1, fireTimer: 1.8 }]
     },
     {
@@ -95,6 +97,52 @@
       spawn: { x: 120, shape: "circle" },
       next: [],
       enemies: [{ x: 900, health: 1, fireTimer: 1.8 }]
+    },
+    {
+      id: "grand-circuit",
+      name: "Grand Circuit",
+      description: "Cross a multi-screen circuit with three encounters and repeated shape tests.",
+      width: 2600,
+      platforms: [
+        makeFloor(2600),
+        { x: 300, y: 578, w: 180, h: 30 },
+        { x: 650, y: 590, w: 42, h: 60 },
+        { x: 1000, y: 578, w: 100, h: 30 },
+        { x: 1400, y: 550, w: 42, h: 100 },
+        { x: 1750, y: 578, w: 100, h: 30 },
+        { x: 2050, y: 590, w: 42, h: 60 },
+        { x: 2250, y: 578, w: 70, h: 30 }
+      ],
+      goal: makeGoal(2600),
+      spawn: { x: 120, shape: "circle" },
+      next: ["shape-gauntlet"],
+      enemies: [
+        { x: 850, health: 1, fireTimer: 2.0 },
+        { x: 1550, health: 1, fireTimer: 2.2 },
+        { x: 2150, health: 1, fireTimer: 2.4 }
+      ]
+    },
+    {
+      id: "skyline-expanse",
+      name: "Skyline Expanse",
+      description: "Traverse a wide skyline with elevated platforms and two tall-wall encounters.",
+      width: 2200,
+      platforms: [
+        makeFloor(2200),
+        { x: 250, y: 578, w: 150, h: 30 },
+        { x: 600, y: 590, w: 42, h: 60 },
+        { x: 1250, y: 560, w: 180, h: 20 },
+        { x: 1100, y: 550, w: 42, h: 100 },
+        { x: 1400, y: 578, w: 150, h: 30 },
+        { x: 1900, y: 578, w: 70, h: 30 }
+      ],
+      goal: makeGoal(2200),
+      spawn: { x: 100, shape: "circle" },
+      next: [],
+      enemies: [
+        { x: 750, health: 1, fireTimer: 2.0 },
+        { x: 1300, health: 1, fireTimer: 2.2 }
+      ]
     }
   ];
 
