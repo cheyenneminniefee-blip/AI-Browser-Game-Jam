@@ -100,6 +100,7 @@
       levelIndex: safeIndex,
       levelId: level.id,
       levelName: level.name,
+      custom: Boolean(level.custom),
       width: level.width || WIDTH,
       height: level.height || HEIGHT,
       platforms: level.platforms.map((platform) => ({ ...platform })),
@@ -735,6 +736,14 @@
   }
   const keybindManager = window.ShapeShiftKeybinds;
   const keybinds = keybindManager.loadKeybinds();
+  const customLevelManager = window.ShapeShiftCustomLevels;
+  const requestedLevelId = new URLSearchParams(window.location.search).get("level");
+  const requestedCustomLevel = requestedLevelId && customLevelManager
+    ? customLevelManager.getLevel(requestedLevelId)
+    : null;
+  if (requestedCustomLevel) {
+    levelManager.registerLevel(requestedCustomLevel);
+  }
   const ui = {
     levelLabel: document.getElementById("levelLabel"),
     shapeLabel: document.getElementById("shapeLabel"),
@@ -766,7 +775,7 @@
   let runUpgrades = [];
   let upgradeChoices = [];
   let roomChoices = [];
-  let state = createState();
+  let state = createState(requestedCustomLevel ? requestedCustomLevel.id : 0);
   let shownStatus = "playing";
   let accumulator = 0;
   let previousTime = performance.now();
@@ -889,7 +898,7 @@
 
   function updateUI() {
     const player = state.player;
-    ui.levelLabel.textContent = `Room ${state.levelIndex + 1} · ${state.levelName}`;
+    ui.levelLabel.textContent = state.custom ? `Custom room · ${state.levelName}` : `Room ${state.levelIndex + 1} · ${state.levelName}`;
     ui.shapeLabel.textContent = player.shape.charAt(0).toUpperCase() + player.shape.slice(1);
     ui.healthLabel.textContent = `${player.health} / ${player.maxHealth}`;
     ui.speedLabel.textContent = String(Math.round(Math.abs(player.vx)));
@@ -917,7 +926,11 @@
           hideUpgradeDraft();
           hideRoomMap();
           ui.restartButton.textContent = "Play again";
-          showMessage("Run complete", state.bossDefeated ? "Boss defeated!" : "Gauntlet complete!", "You cleared every prototype level.");
+          showMessage(
+            state.custom ? "Custom level complete" : "Run complete",
+            state.custom ? "Nice work!" : state.bossDefeated ? "Boss defeated!" : "Gauntlet complete!",
+            state.custom ? "Return to the level creator to keep building or play again." : "You cleared every prototype level."
+          );
         }
       } else if (state.status === "dead") {
         hideUpgradeDraft();
@@ -961,6 +974,10 @@
   function advanceOrRestart() {
     if (state.status !== "won") {
       resetGame();
+      return;
+    }
+    if (state.custom) {
+      startLevel(state.levelId);
       return;
     }
     const nextLevels = levelManager.getNextLevels(state.levelIndex);

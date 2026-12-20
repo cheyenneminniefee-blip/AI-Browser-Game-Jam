@@ -252,7 +252,15 @@
     return (level.next || []).map((id) => getLevelById(id)).filter(Boolean);
   }
 
-  const api = { LEVELS, getLevel, getLevelById, getLevelIndexById, getNextLevels };
+  function registerLevel(level) {
+    if (!level || typeof level.id !== "string" || !level.id || getLevelById(level.id)) {
+      return false;
+    }
+    LEVELS.push(level);
+    return true;
+  }
+
+  const api = { LEVELS, getLevel, getLevelById, getLevelIndexById, getNextLevels, registerLevel };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
     return;
