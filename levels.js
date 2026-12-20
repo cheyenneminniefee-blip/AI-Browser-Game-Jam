@@ -3,8 +3,9 @@
 
   const FLOOR = { x: 0, y: 650, w: 1280, h: 70 };
   const GOAL = { x: 1190, y: 580, w: 50, h: 70 };
-  const makeFloor = (width) => ({ x: 0, y: 650, w: width, h: 70 });
-  const makeGoal = (width) => ({ x: width - 90, y: 580, w: 50, h: 70 });
+  const makeFloor = (width, y = 650) => ({ x: 0, y, w: width, h: 70 });
+  const makeGoal = (width, y = 580) => ({ x: width - 90, y, w: 50, h: 70 });
+  const parkourPlatform = (x, y, w = 220) => ({ x, y, w, h: 24, oneWay: true });
   const LEVELS = [
     {
       id: "momentum-gym",
@@ -63,7 +64,7 @@
       ],
       goal: GOAL,
       spawn: { x: 80, shape: "circle" },
-      next: ["shape-gauntlet"],
+      next: ["shape-gauntlet", "vertical-ascent"],
       enemies: [{ x: 700, health: 1, fireTimer: 1.6 }]
     },
     {
@@ -77,7 +78,7 @@
       ],
       goal: GOAL,
       spawn: { x: 120, shape: "circle" },
-      next: ["shape-gauntlet"],
+      next: ["shape-gauntlet", "vertical-spiral"],
       enemies: [
         { x: 950, health: 1, fireTimer: 2.2 },
         { x: 1080, health: 1, fireTimer: 2.8 }
@@ -142,6 +143,58 @@
       enemies: [
         { x: 750, health: 1, fireTimer: 2.0 },
         { x: 1300, health: 1, fireTimer: 2.2 }
+      ]
+    },
+    {
+      id: "vertical-ascent",
+      name: "Vertical Ascent",
+      description: "Climb a nine-platform zigzag and defeat the sentry before reaching the sky exit.",
+      width: 1280,
+      height: 1440,
+      platforms: [
+        makeFloor(1280, 1370),
+        parkourPlatform(250, 1250),
+        parkourPlatform(600, 1130),
+        parkourPlatform(250, 1010),
+        parkourPlatform(600, 890),
+        parkourPlatform(250, 770),
+        parkourPlatform(600, 650),
+        parkourPlatform(250, 530),
+        parkourPlatform(600, 410),
+        parkourPlatform(250, 290, 400)
+      ],
+      goal: { x: 350, y: 220, w: 50, h: 70 },
+      spawn: { x: 120, shape: "circle" },
+      next: [],
+      enemies: [{ x: 700, y: 868, health: 1, fireTimer: 4.5 }]
+    },
+    {
+      id: "vertical-spiral",
+      name: "Vertical Spiral",
+      description: "Climb a taller spiral of one-way platforms while fighting two skybound sentries.",
+      width: 1600,
+      height: 1800,
+      platforms: [
+        makeFloor(1600, 1730),
+        parkourPlatform(250, 1610),
+        parkourPlatform(600, 1490),
+        parkourPlatform(250, 1370),
+        parkourPlatform(600, 1250),
+        parkourPlatform(250, 1130),
+        parkourPlatform(600, 1010),
+        parkourPlatform(250, 890),
+        parkourPlatform(600, 770),
+        parkourPlatform(250, 650),
+        parkourPlatform(600, 530),
+        parkourPlatform(250, 410),
+        parkourPlatform(250, 290, 400)
+      ],
+      goal: { x: 350, y: 220, w: 50, h: 70 },
+      spawn: { x: 100, shape: "circle" },
+      next: [],
+      enemies: [
+        { x: 700, y: 988, health: 1, fireTimer: 5.0 },
+        { x: 700, y: 508, health: 1, fireTimer: 5.5 }
       ]
     }
   ];

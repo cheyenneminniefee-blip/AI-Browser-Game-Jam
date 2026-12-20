@@ -86,6 +86,7 @@
       levelId: level.id,
       levelName: level.name,
       width: level.width || WIDTH,
+      height: level.height || HEIGHT,
       platforms: level.platforms.map((platform) => ({ ...platform })),
       goal: { ...level.goal },
       player: createPlayer(level),
@@ -108,6 +109,10 @@
     return Math.max(0, Math.min(levelWidth - WIDTH, playerX - WIDTH * 0.42));
   }
 
+  function getCameraY(playerY, levelHeight) {
+    return Math.max(0, Math.min(levelHeight - HEIGHT, playerY - HEIGHT * 0.55));
+  }
+
   function getBounds(shape, x, y) {
     const metrics = SHAPE_METRICS[shape];
     return {
@@ -127,12 +132,12 @@
     );
   }
 
-  function canOccupy(shape, x, y, platforms = levelManager.getLevel(0).platforms, levelWidth = WIDTH) {
+  function canOccupy(shape, x, y, platforms = levelManager.getLevel(0).platforms, levelWidth = WIDTH, levelHeight = HEIGHT) {
     const bounds = getBounds(shape, x, y);
-    if (bounds.left < 0 || bounds.right > levelWidth || bounds.top < 0 || bounds.bottom > HEIGHT) {
+    if (bounds.left < 0 || bounds.right > levelWidth || bounds.top < 0 || bounds.bottom > levelHeight) {
       return false;
     }
-    return !platforms.some((platform) => boundsOverlap(bounds, platform));
+    return !platforms.some((platform) => !platform.oneWay && boundsOverlap(bounds, platform));
   }
 
   function switchShape(state, nextShape) {
@@ -147,7 +152,7 @@
     const current = SHAPE_METRICS[player.shape];
     const next = SHAPE_METRICS[nextShape];
     const nextY = player.onGround ? player.y + current.halfHeight - next.halfHeight : player.y;
-    if (!canOccupy(nextShape, player.x, nextY, state.platforms, state.width)) {
+    if (!canOccupy(nextShape, player.x, nextY, state.platforms, state.width, state.height)) {
       state.switchBuffer = nextShape;
       return false;
     }
@@ -243,7 +248,7 @@
     player.x += player.vx * dt;
     let bounds = getBounds(player.shape, player.x, player.y);
     for (const platform of state.platforms) {
-      if (!boundsOverlap(bounds, platform)) {
+      if (platform.oneWay || !boundsOverlap(bounds, platform)) {
         continue;
       }
       if (player.vx > 0 && previousX + metrics.halfWidth <= platform.x + 0.001) {
@@ -284,6 +289,9 @@
     player.onGround = false;
     let bounds = getBounds(player.shape, player.x, player.y);
     for (const platform of state.platforms) {
+      if (platform.oneWay && (player.vy < 0 || previousY + metrics.halfHeight > platform.y + 0.001)) {
+        continue;
+      }
       if (!boundsOverlap(bounds, platform)) {
         continue;
       }
@@ -312,6 +320,14 @@
       if (player.vy < 0) {
         player.vy = 0;
       }
+    }
+    const levelHeight = state.height || HEIGHT;
+    if (player.y > levelHeight - metrics.halfHeight) {
+      player.y = levelHeight - metrics.halfHeight;
+      if (player.vy > 0) {
+        player.vy = 0;
+      }
+      player.onGround = true;
     }
   }
 
@@ -401,7 +417,7 @@
         bullet.x < 0 ||
         bullet.x > (state.width || WIDTH) ||
         bullet.y < 0 ||
-        bullet.y > HEIGHT
+        bullet.y > (state.height || HEIGHT)
       ) {
         bullet.dead = true;
         continue;
@@ -479,6 +495,7 @@
       createState,
       getNextLevelIndex,
       getCameraX,
+      getCameraY,
       getBounds,
       canOccupy,
       switchShape,
@@ -538,6 +555,7 @@
   let accumulator = 0;
   let previousTime = performance.now();
   let cameraX = 0;
+  let cameraY = 0;
 
   function syncBlock() {
     input.block = keyboardBlock || mouseBlock;
@@ -741,6 +759,7 @@
 
   function updateCamera() {
     cameraX = getCameraX(state.player.x, state.width || WIDTH);
+    cameraY = getCameraY(state.player.y, state.height || HEIGHT);
   }
 
   function drawBackground() {
@@ -751,14 +770,15 @@
     context.fillRect(0, 0, WIDTH, HEIGHT);
     context.strokeStyle = "rgba(255, 255, 255, 0.035)";
     context.lineWidth = 1;
-    const offset = (cameraX * 0.25) % 64;
-    for (let x = -offset; x <= WIDTH; x += 64) {
+    const offsetX = (cameraX * 0.25) % 64;
+    const offsetY = (cameraY * 0.25) % 64;
+    for (let x = -offsetX; x <= WIDTH; x += 64) {
       context.beginPath();
       context.moveTo(x, 0);
       context.lineTo(x, HEIGHT);
       context.stroke();
     }
-    for (let y = 0; y <= HEIGHT; y += 64) {
+    for (let y = -offsetY; y <= HEIGHT; y += 64) {
       context.beginPath();
       context.moveTo(0, y);
       context.lineTo(WIDTH, y);
@@ -914,7 +934,7 @@
   function draw() {
     drawBackground();
     context.save();
-    context.translate(-cameraX, 0);
+    context.translate(-cameraX, -cameraY);
     drawGoal();
     drawPlatforms();
     drawEnemies();
