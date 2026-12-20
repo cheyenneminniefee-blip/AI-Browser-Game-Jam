@@ -16,7 +16,7 @@
       ],
       goal: GOAL,
       spawn: { x: 120, shape: "circle" },
-      next: ["low-and-high", "shape-gauntlet"],
+      next: ["low-and-high", "shape-gauntlet", "precision-circuit", "crossfire"],
       enemies: [{ x: 930, health: 1, fireTimer: 1.4 }]
     },
     {
@@ -31,7 +31,7 @@
       ],
       goal: GOAL,
       spawn: { x: 100, shape: "circle" },
-      next: ["shape-gauntlet"],
+      next: ["shape-gauntlet", "high-wire"],
       enemies: [{ x: 820, health: 1, fireTimer: 1.8 }]
     },
     {
@@ -48,6 +48,53 @@
       spawn: { x: 120, shape: "circle" },
       next: [],
       enemies: [{ x: 950, health: 1, fireTimer: 1.4 }]
+    },
+    {
+      id: "precision-circuit",
+      name: "Precision Circuit",
+      description: "Thread an early tunnel and carry speed through a tight final exit.",
+      platforms: [
+        FLOOR,
+        { x: 180, y: 578, w: 150, h: 30 },
+        { x: 500, y: 590, w: 42, h: 60 },
+        { x: 950, y: 578, w: 70, h: 30 }
+      ],
+      goal: GOAL,
+      spawn: { x: 80, shape: "circle" },
+      next: ["shape-gauntlet"],
+      enemies: [{ x: 700, health: 1, fireTimer: 1.6 }]
+    },
+    {
+      id: "crossfire",
+      name: "Crossfire",
+      description: "Defeat two sentries while keeping your footing after the wall.",
+      platforms: [
+        FLOOR,
+        { x: 300, y: 578, w: 180, h: 30 },
+        { x: 650, y: 590, w: 42, h: 60 }
+      ],
+      goal: GOAL,
+      spawn: { x: 120, shape: "circle" },
+      next: ["shape-gauntlet"],
+      enemies: [
+        { x: 950, health: 1, fireTimer: 2.2 },
+        { x: 1080, health: 1, fireTimer: 2.8 }
+      ]
+    },
+    {
+      id: "high-wire",
+      name: "High Wire",
+      description: "Clear a taller wall and thread the final tunnel without losing momentum.",
+      platforms: [
+        FLOOR,
+        { x: 300, y: 578, w: 150, h: 30 },
+        { x: 700, y: 550, w: 42, h: 100 },
+        { x: 1050, y: 578, w: 70, h: 30 }
+      ],
+      goal: GOAL,
+      spawn: { x: 120, shape: "circle" },
+      next: [],
+      enemies: [{ x: 900, health: 1, fireTimer: 1.8 }]
     }
   ];
 
