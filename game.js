@@ -62,15 +62,24 @@
 
   function createEnemies(level) {
     return level.enemies.map((enemy) => {
+      const type = enemy.type || "sentry";
       const health = enemy.health ?? 1;
+      const halfWidth = type === "rusher" ? 26 : 22;
+      const halfHeight = type === "hoppler" ? 20 : 22;
       return {
+        type,
         x: enemy.x,
-        y: enemy.y ?? level.platforms[0].y - 22,
-        halfWidth: 22,
-        halfHeight: 22,
+        y: enemy.y ?? level.platforms[0].y - halfHeight,
+        halfWidth,
+        halfHeight,
         health,
         maxHealth: health,
         alive: true,
+        vx: 0,
+        vy: 0,
+        onGround: true,
+        facing: -1,
+        jumpTimer: enemy.jumpTimer ?? 1.2,
         fireTimer: enemy.fireTimer ?? 1.4,
         hitFlash: 0
       };
@@ -377,6 +386,115 @@
     processSwitchBuffer(state);
   }
 
+  function getEnemyBounds(enemy) {
+    return {
+      left: enemy.x - enemy.halfWidth,
+      right: enemy.x + enemy.halfWidth,
+      top: enemy.y - enemy.halfHeight,
+      bottom: enemy.y + enemy.halfHeight
+    };
+  }
+
+  function enemyOverlapsPlayer(state, enemy) {
+    const player = state.player;
+    const enemyBounds = getEnemyBounds(enemy);
+    const playerBounds = getBounds(player.shape, player.x, player.y);
+    return (
+      enemyBounds.left < playerBounds.right &&
+      enemyBounds.right > playerBounds.left &&
+      enemyBounds.top < playerBounds.bottom &&
+      enemyBounds.bottom > playerBounds.top
+    );
+  }
+
+  function moveEnemyHorizontal(state, enemy, dt) {
+    const previousX = enemy.x;
+    enemy.x += enemy.vx * dt;
+    let bounds = getEnemyBounds(enemy);
+    for (const platform of state.platforms) {
+      if (platform.oneWay || !boundsOverlap(bounds, platform)) {
+        continue;
+      }
+      if (enemy.vx > 0 && previousX + enemy.halfWidth <= platform.x + 0.001) {
+        enemy.x = platform.x - enemy.halfWidth;
+      } else if (enemy.vx < 0 && previousX - enemy.halfWidth >= platform.x + platform.w - 0.001) {
+        enemy.x = platform.x + platform.w + enemy.halfWidth;
+      } else {
+        const moveLeft = bounds.right - platform.x;
+        const moveRight = platform.x + platform.w - bounds.left;
+        if (moveLeft < moveRight) {
+          enemy.x -= moveLeft;
+        } else {
+          enemy.x += moveRight;
+        }
+      }
+      enemy.vx = 0;
+      bounds = getEnemyBounds(enemy);
+    }
+    const width = state.width || WIDTH;
+    if (enemy.x < enemy.halfWidth) {
+      enemy.x = enemy.halfWidth;
+      if (enemy.vx < 0) {
+        enemy.vx = 0;
+      }
+    }
+    if (enemy.x > width - enemy.halfWidth) {
+      enemy.x = width - enemy.halfWidth;
+      if (enemy.vx > 0) {
+        enemy.vx = 0;
+      }
+    }
+  }
+
+  function moveEnemyVertical(state, enemy, dt) {
+    const previousY = enemy.y;
+    enemy.vy = Math.min(enemy.vy + GRAVITY * dt, MAX_FALL_SPEED);
+    enemy.y += enemy.vy * dt;
+    enemy.onGround = false;
+    let bounds = getEnemyBounds(enemy);
+    for (const platform of state.platforms) {
+      if (platform.oneWay && (enemy.vy < 0 || previousY + enemy.halfHeight > platform.y + 0.001)) {
+        continue;
+      }
+      if (!boundsOverlap(bounds, platform)) {
+        continue;
+      }
+      if (enemy.vy >= 0 && previousY + enemy.halfHeight <= platform.y + 0.001) {
+        enemy.y = platform.y - enemy.halfHeight;
+        enemy.vy = 0;
+        enemy.onGround = true;
+      } else if (enemy.vy < 0 && previousY - enemy.halfHeight >= platform.y + platform.h - 0.001) {
+        enemy.y = platform.y + platform.h + enemy.halfHeight;
+        enemy.vy = 0;
+      } else {
+        const moveUp = bounds.bottom - platform.y;
+        const moveDown = platform.y + platform.h - bounds.top;
+        if (enemy.vy >= 0 || moveUp < moveDown) {
+          enemy.y -= moveUp;
+          enemy.onGround = true;
+        } else {
+          enemy.y += moveDown;
+        }
+        enemy.vy = 0;
+      }
+      bounds = getEnemyBounds(enemy);
+    }
+    const height = state.height || HEIGHT;
+    if (enemy.y < enemy.halfHeight) {
+      enemy.y = enemy.halfHeight;
+      if (enemy.vy < 0) {
+        enemy.vy = 0;
+      }
+    }
+    if (enemy.y > height - enemy.halfHeight) {
+      enemy.y = height - enemy.halfHeight;
+      if (enemy.vy > 0) {
+        enemy.vy = 0;
+      }
+      enemy.onGround = true;
+    }
+  }
+
   function updateEnemies(state, dt) {
     const player = state.player;
     for (const enemy of state.enemies) {
@@ -384,25 +502,63 @@
         continue;
       }
       enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
-      enemy.fireTimer -= dt;
-      if (enemy.fireTimer > 0) {
-        continue;
+      if (enemy.type === "rusher") {
+        const distanceX = player.x - enemy.x;
+        const distanceY = player.y - enemy.y;
+        if (Math.abs(distanceX) < 520 && Math.abs(distanceY) < 120) {
+          enemy.facing = Math.sign(distanceX || 1);
+          enemy.vx = enemy.facing * 260;
+        } else {
+          enemy.vx *= Math.pow(0.95, dt * 60);
+        }
+        moveEnemyHorizontal(state, enemy, dt);
+        moveEnemyVertical(state, enemy, dt);
+      } else if (enemy.type === "hoppler") {
+        enemy.jumpTimer -= dt;
+        if (enemy.onGround) {
+          enemy.vx *= Math.pow(0.9, dt * 60);
+          if (enemy.jumpTimer <= 0) {
+            const distanceX = player.x - enemy.x;
+            enemy.facing = Math.sign(distanceX || 1);
+            enemy.vx = enemy.facing * 190;
+            enemy.vy = -560;
+            enemy.onGround = false;
+            enemy.jumpTimer = 1.5;
+          }
+        }
+        moveEnemyHorizontal(state, enemy, dt);
+        moveEnemyVertical(state, enemy, dt);
+      } else {
+        enemy.fireTimer -= dt;
+        if (enemy.fireTimer <= 0) {
+          const distanceX = player.x - enemy.x;
+          const distanceY = player.y - enemy.y;
+          const distance = Math.hypot(distanceX, distanceY);
+          if (distance > 0 && distance < 780) {
+            const speed = 260;
+            state.bullets.push({
+              x: enemy.x + Math.sign(distanceX || 1) * 26,
+              y: enemy.y - 8,
+              vx: (distanceX / distance) * speed,
+              vy: (distanceY / distance) * speed,
+              life: 4,
+              radius: 6
+            });
+          }
+          enemy.fireTimer = 1.7;
+        }
       }
-      const distanceX = player.x - enemy.x;
-      const distanceY = player.y - enemy.y;
-      const distance = Math.hypot(distanceX, distanceY);
-      if (distance > 0 && distance < 780) {
-        const speed = 260;
-        state.bullets.push({
-          x: enemy.x + Math.sign(distanceX || 1) * 26,
-          y: enemy.y - 8,
-          vx: (distanceX / distance) * speed,
-          vy: (distanceY / distance) * speed,
-          life: 4,
-          radius: 6
-        });
+      if (enemy.type !== "sentry" && enemyOverlapsPlayer(state, enemy)) {
+        const player = state.player;
+        const facingEnemy = (enemy.x - player.x) * player.facing >= 0;
+        if (player.blocking && facingEnemy) {
+          state.blocked += 1;
+          player.invulnerable = 0.25;
+          enemy.vx *= -0.5;
+        } else {
+          damagePlayer(state, enemy.x);
+        }
       }
-      enemy.fireTimer = 1.7;
     }
   }
 
@@ -820,17 +976,33 @@
       if (enemy.hitFlash > 0) {
         context.globalAlpha = 0.45;
       }
-      context.fillStyle = "#ff9b71";
-      context.fillRect(-22, -22, 44, 44);
-      context.fillStyle = "#0d1020";
-      context.fillRect(-12, -8, 24, 8);
-      context.fillStyle = "#f4f6fb";
-      context.fillRect(-8, -6, 5, 4);
-      context.fillRect(3, -6, 5, 4);
+      const color = enemy.type === "rusher" ? "#ff6b6b" : enemy.type === "hoppler" ? "#c6f56f" : "#ff9b71";
+      context.fillStyle = color;
+      if (enemy.type === "rusher") {
+        context.beginPath();
+        context.moveTo(26 * enemy.facing, 0);
+        context.lineTo(-20 * enemy.facing, -20);
+        context.lineTo(-20 * enemy.facing, 20);
+        context.closePath();
+        context.fill();
+        context.fillStyle = "#0d1020";
+        context.fillRect(4 * enemy.facing - 4, -6, 8, 8);
+      } else {
+        context.fillRect(-22, -22, 44, 44);
+        if (enemy.type === "hoppler") {
+          context.fillRect(-14, 22, 8, 8);
+          context.fillRect(6, 22, 8, 8);
+        }
+        context.fillStyle = "#0d1020";
+        context.fillRect(-12, -8, 24, 8);
+        context.fillStyle = "#f4f6fb";
+        context.fillRect(-8, -6, 5, 4);
+        context.fillRect(3, -6, 5, 4);
+      }
       context.restore();
       context.fillStyle = "#0d1020";
       context.fillRect(enemy.x - 22, enemy.y - 34, 44, 5);
-      context.fillStyle = "#ff9b71";
+      context.fillStyle = color;
       context.fillRect(enemy.x - 22, enemy.y - 34, (44 * enemy.health) / enemy.maxHealth, 5);
     }
   }

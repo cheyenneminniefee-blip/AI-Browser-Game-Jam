@@ -78,7 +78,7 @@
       ],
       goal: GOAL,
       spawn: { x: 120, shape: "circle" },
-      next: ["shape-gauntlet", "vertical-spiral"],
+      next: ["shape-gauntlet", "vertical-spiral", "enemy-lab"],
       enemies: [
         { x: 950, health: 1, fireTimer: 2.2 },
         { x: 1080, health: 1, fireTimer: 2.8 }
@@ -195,6 +195,24 @@
       enemies: [
         { x: 700, y: 988, health: 1, fireTimer: 5.0 },
         { x: 700, y: 508, health: 1, fireTimer: 5.5 }
+      ]
+    },
+    {
+      id: "enemy-lab",
+      name: "Enemy Lab",
+      description: "Face a charging rusher and a jumping hoppler in a compact combat arena.",
+      width: 1600,
+      platforms: [
+        makeFloor(1600),
+        { x: 300, y: 578, w: 180, h: 30 },
+        { x: 650, y: 590, w: 42, h: 60 }
+      ],
+      goal: makeGoal(1600),
+      spawn: { x: 120, shape: "circle" },
+      next: ["shape-gauntlet"],
+      enemies: [
+        { x: 850, y: 628, type: "rusher", health: 1 },
+        { x: 1100, y: 628, type: "hoppler", health: 1, jumpTimer: 1.0 }
       ]
     }
   ];
