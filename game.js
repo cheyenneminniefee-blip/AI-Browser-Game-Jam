@@ -63,13 +63,16 @@
   function createEnemies(level) {
     return level.enemies.map((enemy) => {
       const type = enemy.type || "sentry";
-      const health = enemy.health ?? 1;
-      const halfWidth = type === "rusher" ? 26 : 22;
-      const halfHeight = type === "hoppler" ? 20 : 22;
+      const health = enemy.health ?? (type === "boss" ? 6 : 1);
+      const halfWidth = type === "rusher" ? 26 : type === "boss" ? 38 : 22;
+      const halfHeight = type === "hoppler" ? 20 : type === "boss" ? 38 : 22;
+      const y = enemy.y ?? level.platforms[0].y - halfHeight;
       return {
         type,
         x: enemy.x,
-        y: enemy.y ?? level.platforms[0].y - halfHeight,
+        y,
+        baseX: enemy.x,
+        baseY: y,
         halfWidth,
         halfHeight,
         health,
@@ -77,8 +80,11 @@
         alive: true,
         vx: 0,
         vy: 0,
-        onGround: true,
+        onGround: type !== "boss",
         facing: -1,
+        phase: 1,
+        animation: 0,
+        patternTimer: enemy.patternTimer ?? 1.0,
         jumpTimer: enemy.jumpTimer ?? 1.2,
         fireTimer: enemy.fireTimer ?? 1.4,
         hitFlash: 0
@@ -105,6 +111,7 @@
       status: "playing",
       score: 0,
       blocked: 0,
+      bossDefeated: false,
       switchBuffer: null
     };
   }
@@ -225,7 +232,10 @@
         spawnParticles(state, enemy.x, enemy.y, "#ff9b71");
         if (enemy.health <= 0) {
           enemy.alive = false;
-          state.score += 100;
+          state.score += enemy.type === "boss" ? 500 : 100;
+          if (enemy.type === "boss") {
+            state.bossDefeated = true;
+          }
           state.bullets = [];
         }
       }
@@ -495,6 +505,54 @@
     }
   }
 
+  function spawnBossBullet(state, enemy, angle, speed, radius = 7) {
+    state.bullets.push({
+      x: enemy.x + Math.cos(angle) * 42,
+      y: enemy.y + Math.sin(angle) * 42,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 5,
+      radius,
+      color: "#ff9b71"
+    });
+  }
+
+  function updateBoss(state, enemy, dt) {
+    const player = state.player;
+    enemy.animation += dt;
+    const healthRatio = enemy.health / enemy.maxHealth;
+    const nextPhase = healthRatio <= 1 / 3 ? 3 : healthRatio <= 2 / 3 ? 2 : 1;
+    if (nextPhase !== enemy.phase) {
+      enemy.phase = nextPhase;
+      enemy.patternTimer = 0.65;
+      spawnParticles(state, enemy.x, enemy.y, "#ff9b71", 16);
+    }
+    const movement = enemy.phase === 3 ? 70 : enemy.phase === 2 ? 50 : 30;
+    enemy.x = enemy.baseX + Math.sin(enemy.animation * (enemy.phase === 3 ? 2.2 : 1.4)) * movement;
+    enemy.y = enemy.baseY + Math.sin(enemy.animation * 2) * 12;
+    enemy.facing = Math.sign(player.x - enemy.x || 1);
+    enemy.patternTimer -= dt;
+    if (enemy.patternTimer > 0) {
+      return;
+    }
+    const aim = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+    if (enemy.phase === 1) {
+      spawnBossBullet(state, enemy, aim, 230);
+      enemy.patternTimer = 1.35;
+    } else if (enemy.phase === 2) {
+      for (const offset of [-0.22, 0, 0.22]) {
+        spawnBossBullet(state, enemy, aim + offset, 250);
+      }
+      enemy.patternTimer = 1.15;
+    } else {
+      for (let index = 0; index < 8; index += 1) {
+        spawnBossBullet(state, enemy, (index * Math.PI) / 4 + enemy.animation * 0.35, 220, 8);
+      }
+      spawnBossBullet(state, enemy, aim, 290, 8);
+      enemy.patternTimer = 0.95;
+    }
+  }
+
   function updateEnemies(state, dt) {
     const player = state.player;
     for (const enemy of state.enemies) {
@@ -528,6 +586,8 @@
         }
         moveEnemyHorizontal(state, enemy, dt);
         moveEnemyVertical(state, enemy, dt);
+      } else if (enemy.type === "boss") {
+        updateBoss(state, enemy, dt);
       } else {
         enemy.fireTimer -= dt;
         if (enemy.fireTimer <= 0) {
@@ -857,7 +917,7 @@
           hideUpgradeDraft();
           hideRoomMap();
           ui.restartButton.textContent = "Play again";
-          showMessage("Run complete", "Gauntlet complete!", "You cleared every prototype level.");
+          showMessage("Run complete", state.bossDefeated ? "Boss defeated!" : "Gauntlet complete!", "You cleared every prototype level.");
         }
       } else if (state.status === "dead") {
         hideUpgradeDraft();
@@ -976,9 +1036,38 @@
       if (enemy.hitFlash > 0) {
         context.globalAlpha = 0.45;
       }
-      const color = enemy.type === "rusher" ? "#ff6b6b" : enemy.type === "hoppler" ? "#c6f56f" : "#ff9b71";
+      const color = enemy.type === "boss" ? (enemy.phase === 3 ? "#ff6b6b" : enemy.phase === 2 ? "#ff9b71" : "#f4f6fb") : enemy.type === "rusher" ? "#ff6b6b" : enemy.type === "hoppler" ? "#c6f56f" : "#ff9b71";
       context.fillStyle = color;
-      if (enemy.type === "rusher") {
+      if (enemy.type === "boss") {
+        context.save();
+        context.rotate(enemy.animation * 0.5);
+        context.strokeStyle = color;
+        context.lineWidth = 5;
+        context.beginPath();
+        for (let index = 0; index < 6; index += 1) {
+          const angle = (index * Math.PI) / 3;
+          const x = Math.cos(angle) * 44;
+          const y = Math.sin(angle) * 44;
+          if (index === 0) {
+            context.moveTo(x, y);
+          } else {
+            context.lineTo(x, y);
+          }
+        }
+        context.closePath();
+        context.stroke();
+        context.restore();
+        context.fillStyle = color;
+        context.beginPath();
+        context.arc(0, 0, 28, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = "#0d1020";
+        context.beginPath();
+        context.arc(0, 0, 12, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = "#f4f6fb";
+        context.fillRect(-6, -6, 12, 12);
+      } else if (enemy.type === "rusher") {
         context.beginPath();
         context.moveTo(26 * enemy.facing, 0);
         context.lineTo(-20 * enemy.facing, -20);
@@ -1000,16 +1089,29 @@
         context.fillRect(3, -6, 5, 4);
       }
       context.restore();
+      const barWidth = enemy.type === "boss" ? 100 : 44;
+      const barHeight = enemy.type === "boss" ? 8 : 5;
+      const barX = enemy.x - barWidth / 2;
+      const barY = enemy.y - (enemy.type === "boss" ? 54 : 34);
       context.fillStyle = "#0d1020";
-      context.fillRect(enemy.x - 22, enemy.y - 34, 44, 5);
+      context.fillRect(barX, barY, barWidth, barHeight);
       context.fillStyle = color;
-      context.fillRect(enemy.x - 22, enemy.y - 34, (44 * enemy.health) / enemy.maxHealth, 5);
+      context.fillRect(barX, barY, (barWidth * enemy.health) / enemy.maxHealth, barHeight);
+      if (enemy.type === "boss") {
+        context.save();
+        context.fillStyle = color;
+        context.font = "12px monospace";
+        context.textAlign = "center";
+        context.fillText(`BOSS · PHASE ${enemy.phase}`, enemy.x, barY - 8);
+        context.restore();
+      }
     }
   }
 
   function drawBullets() {
     context.fillStyle = "#72e4f5";
     for (const bullet of state.bullets) {
+      context.fillStyle = bullet.color || "#72e4f5";
       context.beginPath();
       context.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2);
       context.fill();

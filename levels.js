@@ -116,7 +116,7 @@
       ],
       goal: makeGoal(2600),
       spawn: { x: 120, shape: "circle" },
-      next: ["shape-gauntlet"],
+      next: ["shape-gauntlet", "boss-arena"],
       enemies: [
         { x: 850, health: 1, fireTimer: 2.0 },
         { x: 1550, health: 1, fireTimer: 2.2 },
@@ -214,6 +214,21 @@
         { x: 850, y: 628, type: "rusher", health: 1 },
         { x: 1100, y: 628, type: "hoppler", health: 1, jumpTimer: 1.0 }
       ]
+    },
+    {
+      id: "boss-arena",
+      name: "Boss Arena",
+      description: "Defeat a multi-phase boss with aimed, spread, and radial projectile patterns.",
+      width: 1600,
+      platforms: [
+        makeFloor(1600),
+        { x: 300, y: 578, w: 180, h: 30, oneWay: true },
+        { x: 800, y: 578, w: 180, h: 30, oneWay: true }
+      ],
+      goal: makeGoal(1600),
+      spawn: { x: 120, shape: "circle" },
+      next: [],
+      enemies: [{ x: 1150, y: 570, type: "boss", health: 6 }]
     }
   ];
 
