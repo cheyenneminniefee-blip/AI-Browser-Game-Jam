@@ -70,6 +70,55 @@ canvas {
   color: var(--muted);
 }
 
+.game-message.upgrade-draft h2 {
+  margin-bottom: 10px;
+  font-size: clamp(1.8rem, 4vw, 3rem);
+}
+
+.game-message.upgrade-draft > p:not(.eyebrow) {
+  margin-bottom: 14px;
+}
+
+.upgrade-options {
+  display: grid;
+  width: min(520px, 100%);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.upgrade-options[hidden],
+#restartButton[hidden] {
+  display: none;
+}
+
+.upgrade-button {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.upgrade-button:hover {
+  border-color: var(--lime);
+  background: rgba(198, 245, 111, 0.08);
+}
+
+.upgrade-button strong {
+  color: var(--lime);
+  font-size: 0.85rem;
+}
+
+.upgrade-button span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
 .canvas-caption {
   display: flex;
   align-items: center;

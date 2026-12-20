@@ -8,6 +8,7 @@
   const JUMP_SPEED = 720;
   const MAX_FALL_SPEED = 900;
   const levelManager = typeof module !== "undefined" && module.exports ? require("./levels.js") : window.ShapeShiftLevels;
+  const upgradeManager = typeof module !== "undefined" && module.exports ? require("./upgrades.js") : window.ShapeShiftUpgrades;
   const SHAPE_METRICS = {
     circle: {
       halfWidth: 18,
@@ -45,6 +46,12 @@
       angle: 0,
       angularVelocity: 0,
       health: 3,
+      maxHealth: 3,
+      accelerationMultiplier: 1,
+      attackDamage: 1,
+      attackCooldownMultiplier: 1,
+      circleFrictionExponent: 1,
+      fallSpeedMultiplier: 1,
       invulnerable: 0,
       attackTimer: 0,
       attackCooldown: 0,
@@ -183,7 +190,7 @@
       return false;
     }
     player.attackTimer = 0.18;
-    player.attackCooldown = 0.36;
+    player.attackCooldown = 0.36 * (player.attackCooldownMultiplier || 1);
     for (const enemy of state.enemies) {
       if (!enemy.alive) {
         continue;
@@ -191,7 +198,7 @@
       const distanceX = enemy.x - player.x;
       const inFront = distanceX * player.facing >= 0;
       if (inFront && Math.abs(distanceX) <= 95 && Math.abs(enemy.y - player.y) <= 70) {
-        enemy.health -= 1;
+        enemy.health -= player.attackDamage || 1;
         enemy.hitFlash = 0.16;
         spawnParticles(state, enemy.x, enemy.y, "#ff9b71");
         if (enemy.health <= 0) {
@@ -313,9 +320,10 @@
       player.facing = direction;
     }
     if (canAccelerate && direction !== 0) {
-      player.vx += direction * metrics.acceleration * dt * (player.onGround ? 1 : 0.65);
+      player.vx += direction * metrics.acceleration * (player.accelerationMultiplier || 1) * dt * (player.onGround ? 1 : 0.65);
     } else {
-      const friction = player.onGround ? metrics.friction : metrics.airFriction;
+      const groundFriction = player.shape === "circle" ? Math.pow(metrics.friction, player.circleFrictionExponent || 1) : metrics.friction;
+      const friction = player.onGround ? groundFriction : metrics.airFriction;
       player.vx *= Math.pow(friction, dt * 60);
       if (Math.abs(player.vx) < 0.5) {
         player.vx = 0;
@@ -330,7 +338,7 @@
         player.vx = Math.sign(player.vx) * nextSpeed;
       }
     }
-    player.vy = Math.min(player.vy + GRAVITY * dt, MAX_FALL_SPEED);
+    player.vy = Math.min(player.vy + GRAVITY * dt, MAX_FALL_SPEED * (player.fallSpeedMultiplier || 1));
     player.blocking = player.shape === "square" && Boolean(input.block);
     moveHorizontal(state, dt);
     moveVertical(state, dt);
@@ -496,6 +504,7 @@
     messageEyebrow: document.getElementById("messageEyebrow"),
     messageTitle: document.getElementById("messageTitle"),
     messageText: document.getElementById("messageText"),
+    upgradeOptions: document.getElementById("upgradeOptions"),
     restartButton: document.getElementById("restartButton"),
     resetButton: document.getElementById("resetButton"),
     settingsDialog: document.getElementById("settingsDialog"),
@@ -511,6 +520,8 @@
   let keyboardBlock = false;
   let mouseBlock = false;
   let rebindingAction = null;
+  let runUpgrades = [];
+  let upgradeChoices = [];
   let state = createState();
   let shownStatus = "playing";
   let accumulator = 0;
@@ -535,6 +546,46 @@
     ui.message.hidden = false;
   }
 
+  function hideUpgradeDraft() {
+    upgradeChoices = [];
+    ui.upgradeOptions.replaceChildren();
+    ui.upgradeOptions.hidden = true;
+    ui.restartButton.hidden = false;
+    ui.message.classList.toggle("upgrade-draft", false);
+  }
+
+  function showUpgradeDraft() {
+    upgradeChoices = upgradeManager.drawUpgradeChoices();
+    ui.upgradeOptions.replaceChildren();
+    ui.message.classList.toggle("upgrade-draft", true);
+    for (const upgrade of upgradeChoices) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "upgrade-button";
+      button.dataset.upgrade = upgrade.id;
+      const name = document.createElement("strong");
+      name.textContent = upgrade.name;
+      const description = document.createElement("span");
+      description.textContent = upgrade.description;
+      button.append(name, description);
+      button.addEventListener("click", () => chooseUpgrade(upgrade.id));
+      ui.upgradeOptions.append(button);
+    }
+    ui.upgradeOptions.hidden = upgradeChoices.length === 0;
+    ui.restartButton.hidden = upgradeChoices.length > 0;
+  }
+
+  function chooseUpgrade(upgradeId) {
+    if (state.status !== "won" || state.levelIndex >= levelManager.LEVELS.length - 1) {
+      return;
+    }
+    if (!upgradeChoices.some((upgrade) => upgrade.id === upgradeId)) {
+      return;
+    }
+    runUpgrades.push(upgradeId);
+    startLevel(getNextLevelIndex(state.levelIndex));
+  }
+
   function getObjective() {
     const player = state.player;
     if (state.enemies.some((enemy) => enemy.alive)) {
@@ -556,7 +607,7 @@
     const player = state.player;
     ui.levelLabel.textContent = `Level ${state.levelIndex + 1} / ${levelManager.LEVELS.length} · ${state.levelName}`;
     ui.shapeLabel.textContent = player.shape.charAt(0).toUpperCase() + player.shape.slice(1);
-    ui.healthLabel.textContent = `${player.health} / 3`;
+    ui.healthLabel.textContent = `${player.health} / ${player.maxHealth}`;
     ui.speedLabel.textContent = String(Math.round(Math.abs(player.vx)));
     ui.objectiveLabel.textContent = getObjective();
     if (state.switchBuffer) {
@@ -574,14 +625,16 @@
     if (state.status !== shownStatus) {
       if (state.status === "won") {
         const hasNextLevel = state.levelIndex < levelManager.LEVELS.length - 1;
-        const nextLevel = hasNextLevel ? levelManager.getLevel(state.levelIndex + 1) : null;
-        ui.restartButton.textContent = hasNextLevel ? "Next level" : "Play again";
-        showMessage(
-          hasNextLevel ? "Level complete" : "Run complete",
-          hasNextLevel ? "Room clear!" : "Gauntlet complete!",
-          hasNextLevel ? `Next up: ${nextLevel.name}.` : "You cleared every prototype level."
-        );
+        if (hasNextLevel) {
+          showMessage("Level complete", "Choose an upgrade", "Pick one bonus for the next room.");
+          showUpgradeDraft();
+        } else {
+          hideUpgradeDraft();
+          ui.restartButton.textContent = "Play again";
+          showMessage("Run complete", "Gauntlet complete!", "You cleared every prototype level.");
+        }
       } else if (state.status === "dead") {
+        hideUpgradeDraft();
         ui.restartButton.textContent = "Try again";
         showMessage("Run ended", "Try again", "The sentry got the better of you. Reset the room and try a different shape sequence.");
       }
@@ -589,12 +642,18 @@
     }
     if (state.status === "playing") {
       ui.message.hidden = true;
+      ui.upgradeOptions.hidden = true;
+      ui.restartButton.hidden = false;
     }
   }
 
   function startLevel(levelIndex) {
     state = createState(levelIndex);
+    for (const upgradeId of runUpgrades) {
+      upgradeManager.applyUpgrade(state.player, upgradeId);
+    }
     clearInput();
+    hideUpgradeDraft();
     accumulator = 0;
     shownStatus = "playing";
     ui.message.hidden = true;
@@ -607,11 +666,17 @@
   }
 
   function advanceOrRestart() {
-    if (state.status === "won") {
-      startLevel(getNextLevelIndex(state.levelIndex));
-    } else {
+    if (state.status !== "won") {
       resetGame();
+      return;
     }
+    if (state.levelIndex < levelManager.LEVELS.length - 1 && upgradeChoices.length > 0) {
+      return;
+    }
+    if (state.levelIndex === levelManager.LEVELS.length - 1) {
+      runUpgrades = [];
+    }
+    startLevel(getNextLevelIndex(state.levelIndex));
   }
 
   function drawBackground() {
