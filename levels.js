@@ -16,6 +16,7 @@
       ],
       goal: GOAL,
       spawn: { x: 120, shape: "circle" },
+      next: ["low-and-high", "shape-gauntlet"],
       enemies: [{ x: 930, health: 1, fireTimer: 1.4 }]
     },
     {
@@ -30,6 +31,7 @@
       ],
       goal: GOAL,
       spawn: { x: 100, shape: "circle" },
+      next: ["shape-gauntlet"],
       enemies: [{ x: 820, health: 1, fireTimer: 1.8 }]
     },
     {
@@ -44,6 +46,7 @@
       ],
       goal: GOAL,
       spawn: { x: 120, shape: "circle" },
+      next: [],
       enemies: [{ x: 950, health: 1, fireTimer: 1.4 }]
     }
   ];
@@ -52,7 +55,23 @@
     return LEVELS[index] || null;
   }
 
-  const api = { LEVELS, getLevel };
+  function getLevelById(id) {
+    return LEVELS.find((level) => level.id === id) || null;
+  }
+
+  function getLevelIndexById(id) {
+    return LEVELS.findIndex((level) => level.id === id);
+  }
+
+  function getNextLevels(levelOrIndex) {
+    const level = typeof levelOrIndex === "string" ? getLevelById(levelOrIndex) : getLevel(levelOrIndex);
+    if (!level) {
+      return [];
+    }
+    return (level.next || []).map((id) => getLevelById(id)).filter(Boolean);
+  }
+
+  const api = { LEVELS, getLevel, getLevelById, getLevelIndexById, getNextLevels };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
     return;

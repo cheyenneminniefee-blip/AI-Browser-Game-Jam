@@ -77,11 +77,13 @@
     });
   }
 
-  function createState(levelIndex = 0) {
-    const safeIndex = levelManager.getLevel(levelIndex) ? levelIndex : 0;
+  function createState(levelOrIndex = 0) {
+    const requestedLevel = typeof levelOrIndex === "string" ? levelManager.getLevelById(levelOrIndex) : levelManager.getLevel(levelOrIndex);
+    const safeIndex = requestedLevel ? levelManager.LEVELS.indexOf(requestedLevel) : 0;
     const level = levelManager.getLevel(safeIndex);
     return {
       levelIndex: safeIndex,
+      levelId: level.id,
       levelName: level.name,
       platforms: level.platforms.map((platform) => ({ ...platform })),
       goal: { ...level.goal },
@@ -97,7 +99,8 @@
   }
 
   function getNextLevelIndex(levelIndex) {
-    return levelIndex < levelManager.LEVELS.length - 1 ? levelIndex + 1 : 0;
+    const nextLevels = levelManager.getNextLevels(levelIndex);
+    return nextLevels.length > 0 ? levelManager.LEVELS.indexOf(nextLevels[0]) : 0;
   }
 
   function getBounds(shape, x, y) {
@@ -505,6 +508,7 @@
     messageTitle: document.getElementById("messageTitle"),
     messageText: document.getElementById("messageText"),
     upgradeOptions: document.getElementById("upgradeOptions"),
+    roomMapOptions: document.getElementById("roomMapOptions"),
     restartButton: document.getElementById("restartButton"),
     resetButton: document.getElementById("resetButton"),
     settingsDialog: document.getElementById("settingsDialog"),
@@ -522,6 +526,7 @@
   let rebindingAction = null;
   let runUpgrades = [];
   let upgradeChoices = [];
+  let roomChoices = [];
   let state = createState();
   let shownStatus = "playing";
   let accumulator = 0;
@@ -576,14 +581,52 @@
   }
 
   function chooseUpgrade(upgradeId) {
-    if (state.status !== "won" || state.levelIndex >= levelManager.LEVELS.length - 1) {
+    if (state.status !== "won" || levelManager.getNextLevels(state.levelIndex).length === 0) {
       return;
     }
     if (!upgradeChoices.some((upgrade) => upgrade.id === upgradeId)) {
       return;
     }
     runUpgrades.push(upgradeId);
-    startLevel(getNextLevelIndex(state.levelIndex));
+    hideUpgradeDraft();
+    showRoomMap();
+  }
+
+  function hideRoomMap() {
+    roomChoices = [];
+    ui.roomMapOptions.replaceChildren();
+    ui.roomMapOptions.hidden = true;
+    ui.restartButton.hidden = false;
+    ui.message.classList.toggle("upgrade-draft", false);
+  }
+
+  function showRoomMap() {
+    roomChoices = levelManager.getNextLevels(state.levelIndex);
+    ui.roomMapOptions.replaceChildren();
+    ui.message.classList.toggle("upgrade-draft", true);
+    for (const level of roomChoices) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "upgrade-button room-map-button";
+      button.dataset.level = level.id;
+      const name = document.createElement("strong");
+      name.textContent = level.name;
+      const description = document.createElement("span");
+      description.textContent = level.description;
+      button.append(name, description);
+      button.addEventListener("click", () => chooseRoom(level.id));
+      ui.roomMapOptions.append(button);
+    }
+    ui.roomMapOptions.hidden = roomChoices.length === 0;
+    ui.restartButton.hidden = roomChoices.length > 0;
+    showMessage("Route complete", "Choose the next room", "Select a branch on the map.");
+  }
+
+  function chooseRoom(levelId) {
+    if (state.status !== "won" || !roomChoices.some((level) => level.id === levelId)) {
+      return;
+    }
+    startLevel(levelId);
   }
 
   function getObjective() {
@@ -605,7 +648,7 @@
 
   function updateUI() {
     const player = state.player;
-    ui.levelLabel.textContent = `Level ${state.levelIndex + 1} / ${levelManager.LEVELS.length} · ${state.levelName}`;
+    ui.levelLabel.textContent = `Room ${state.levelIndex + 1} · ${state.levelName}`;
     ui.shapeLabel.textContent = player.shape.charAt(0).toUpperCase() + player.shape.slice(1);
     ui.healthLabel.textContent = `${player.health} / ${player.maxHealth}`;
     ui.speedLabel.textContent = String(Math.round(Math.abs(player.vx)));
@@ -624,17 +667,20 @@
     }
     if (state.status !== shownStatus) {
       if (state.status === "won") {
-        const hasNextLevel = state.levelIndex < levelManager.LEVELS.length - 1;
+        const hasNextLevel = levelManager.getNextLevels(state.levelIndex).length > 0;
         if (hasNextLevel) {
+          hideRoomMap();
           showMessage("Level complete", "Choose an upgrade", "Pick one bonus for the next room.");
           showUpgradeDraft();
         } else {
           hideUpgradeDraft();
+          hideRoomMap();
           ui.restartButton.textContent = "Play again";
           showMessage("Run complete", "Gauntlet complete!", "You cleared every prototype level.");
         }
       } else if (state.status === "dead") {
         hideUpgradeDraft();
+        hideRoomMap();
         ui.restartButton.textContent = "Try again";
         showMessage("Run ended", "Try again", "The sentry got the better of you. Reset the room and try a different shape sequence.");
       }
@@ -643,17 +689,19 @@
     if (state.status === "playing") {
       ui.message.hidden = true;
       ui.upgradeOptions.hidden = true;
+      ui.roomMapOptions.hidden = true;
       ui.restartButton.hidden = false;
     }
   }
 
-  function startLevel(levelIndex) {
-    state = createState(levelIndex);
+  function startLevel(levelOrIndex) {
+    state = createState(levelOrIndex);
     for (const upgradeId of runUpgrades) {
       upgradeManager.applyUpgrade(state.player, upgradeId);
     }
     clearInput();
     hideUpgradeDraft();
+    hideRoomMap();
     accumulator = 0;
     shownStatus = "playing";
     ui.message.hidden = true;
@@ -662,6 +710,9 @@
   }
 
   function resetGame() {
+    if (state.status === "won" && (upgradeChoices.length > 0 || roomChoices.length > 0)) {
+      return;
+    }
     startLevel(state.levelIndex);
   }
 
@@ -670,13 +721,14 @@
       resetGame();
       return;
     }
-    if (state.levelIndex < levelManager.LEVELS.length - 1 && upgradeChoices.length > 0) {
+    const nextLevels = levelManager.getNextLevels(state.levelIndex);
+    if (nextLevels.length > 0 && (upgradeChoices.length > 0 || roomChoices.length > 0)) {
       return;
     }
-    if (state.levelIndex === levelManager.LEVELS.length - 1) {
+    if (nextLevels.length === 0) {
       runUpgrades = [];
     }
-    startLevel(getNextLevelIndex(state.levelIndex));
+    startLevel(nextLevels.length === 0 ? 0 : getNextLevelIndex(state.levelIndex));
   }
 
   function drawBackground() {

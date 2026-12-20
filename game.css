@@ -87,8 +87,27 @@ canvas {
 }
 
 .upgrade-options[hidden],
+.room-map-options[hidden],
 #restartButton[hidden] {
   display: none;
+}
+
+.room-map-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(560px, 100%);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.room-map-button {
+  min-height: 92px;
+}
+
+@media (max-width: 600px) {
+  .room-map-options {
+    grid-template-columns: 1fr;
+  }
 }
 
 .upgrade-button {
