@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="ShapeShift Gym is a physics-driven shape-shifting platformer created for the AI Browser Game Jam."
+    />
+    <meta name="theme-color" content="#0d1020" />
+    <title>ShapeShift Gym — AI Browser Game Jam</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="site-shell">
+      <header class="site-header">
+        <a class="brand" href="./" aria-label="ShapeShift Gym home">
+          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="#c6f56f" />
+            <rect x="21" y="4" width="14" height="14" rx="2" fill="#72e4f5" transform="rotate(12 28 11)" />
+            <polygon points="20,35 27,21 34,35" fill="#ff9b71" />
+          </svg>
+          <span>ShapeShift <strong>Gym</strong></span>
+        </a>
+        <p class="jam-label">AI Browser Game Jam <span>·</span> SHAPE UP</p>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="hero-copy">
+            <p class="eyebrow">A physics-driven shape-shifting platformer</p>
+            <h1 id="hero-title">Change your shape.<br /><span>Keep your momentum.</span></h1>
+            <p class="hero-description">
+              Roll, jump, block, and attack by switching between circle, square, and triangle.
+              Every move carries forward.
+            </p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="game.html">Play the prototype</a>
+              <a class="text-link" href="level-creator.html">Level creator</a>
+              <a class="text-link" href="#shapes">Meet the shapes <span aria-hidden="true">↓</span></a>
+            </div>
+            <p class="status"><span class="status-dot" aria-hidden="true"></span> Playable prototype · Basic movement and combat</p>
+          </div>
+
+          <div class="hero-visual" aria-hidden="true">
+            <div class="visual-grid"></div>
+            <div class="orbit orbit-one"></div>
+            <div class="orbit orbit-two"></div>
+            <div class="motion-line motion-line-one"></div>
+            <div class="motion-line motion-line-two"></div>
+            <div class="hero-shape hero-circle"></div>
+            <div class="hero-shape hero-square"></div>
+            <div class="hero-shape hero-triangle"></div>
+            <span class="visual-tag tag-circle">01 / ROLL</span>
+            <span class="visual-tag tag-square">02 / JUMP + BLOCK</span>
+            <span class="visual-tag tag-triangle">03 / ATTACK</span>
+          </div>
+        </section>
+
+        <section class="shapes-section" id="shapes" aria-labelledby="shapes-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Your movement toolkit</p>
+              <h2 id="shapes-title">Three shapes. One flow state.</h2>
+            </div>
+            <p class="section-note">Switch mid-motion. Keep the momentum.</p>
+          </div>
+
+          <div class="shape-grid">
+            <article class="shape-card">
+              <div class="card-topline">
+                <span class="card-shape card-circle" aria-hidden="true"></span>
+                <span class="card-index">01</span>
+              </div>
+              <p class="shape-name">Circle</p>
+              <h3>Roll with momentum</h3>
+              <p>Build speed, slip through tight spaces, and carry your velocity into the next move.</p>
+              <span class="ability-tag">ROLL</span>
+            </article>
+
+            <article class="shape-card">
+              <div class="card-topline">
+                <span class="card-shape card-square" aria-hidden="true"></span>
+                <span class="card-index">02</span>
+              </div>
+              <p class="shape-name">Square</p>
+              <h3>Jump and hold the line</h3>
+              <p>Reach new heights and block incoming bullets without giving up your footing.</p>
+              <span class="ability-tag">JUMP + BLOCK</span>
+            </article>
+
+            <article class="shape-card">
+              <div class="card-topline">
+                <span class="card-shape card-triangle" aria-hidden="true"></span>
+                <span class="card-index">03</span>
+              </div>
+              <p class="shape-name">Triangle</p>
+              <h3>Make your move count</h3>
+              <p>Attack in a forward arc, break cracked barriers, and turn momentum into pressure.</p>
+              <span class="ability-tag">ATTACK</span>
+            </article>
+          </div>
+        </section>
+
+        <section class="game-jam-note" aria-label="About this project">
+          <p class="eyebrow">Made for the jam</p>
+          <p>An AI-assisted browser game about movement, momentum, and finding the right shape for the moment.</p>
+          <span class="theme-pill">THEME / SHAPE UP</span>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <span>ShapeShift Gym</span>
+        <span>Browser game · Prototype available</span>
+      </footer>
+    </div>
+  </body>
+</html>

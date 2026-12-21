@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Play the ShapeShift Gym browser game prototype." />
+    <meta name="theme-color" content="#0d1020" />
+    <title>Play ShapeShift Gym — Prototype</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="game.css" />
+  </head>
+  <body class="game-body">
+    <div class="site-shell game-shell">
+      <header class="site-header">
+        <a class="brand" href="index.html" aria-label="ShapeShift Gym homepage">
+          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="#c6f56f" />
+            <rect x="21" y="4" width="14" height="14" rx="2" fill="#72e4f5" transform="rotate(12 28 11)" />
+            <polygon points="20,35 27,21 34,35" fill="#ff9b71" />
+          </svg>
+          <span>ShapeShift <strong>Gym</strong></span>
+        </a>
+        <div class="header-actions">
+          <a class="back-link" href="level-creator.html">Level creator</a>
+          <a class="back-link" href="index.html">← Homepage</a>
+          <button class="settings-button" id="settingsButton" type="button" aria-haspopup="dialog" aria-controls="settingsDialog">Settings</button>
+        </div>
+      </header>
+
+      <main class="game-layout">
+        <section class="game-stage" aria-label="ShapeShift Gym prototype">
+          <div class="canvas-wrap">
+            <canvas id="gameCanvas" width="1280" height="720" aria-label="2D platformer game canvas">
+              Your browser does not support canvas.
+            </canvas>
+            <div class="game-message" id="gameMessage" aria-live="polite" hidden>
+              <p class="eyebrow" id="messageEyebrow">Prototype complete</p>
+              <h2 id="messageTitle">Room clear!</h2>
+              <p id="messageText">You defeated the sentry and reached the exit.</p>
+              <div class="upgrade-options" id="upgradeOptions" hidden></div>
+              <div class="room-map-options" id="roomMapOptions" hidden></div>
+              <button class="button button-primary" id="restartButton" type="button">Play again</button>
+            </div>
+          </div>
+          <p class="canvas-caption"><span class="status-dot" aria-hidden="true"></span> Branching prototype · Choose your route</p>
+        </section>
+
+        <aside class="game-sidebar" aria-label="Game controls and status">
+          <p class="eyebrow">Playable prototype</p>
+          <h1>ShapeShift Gym</h1>
+          <p class="sidebar-intro">Only the circle can accelerate. Other shapes coast; blocked switch requests queue until clearance.</p>
+          <p class="level-label" id="levelLabel">Room 1 · Momentum Gym</p>
+
+          <div class="hud" aria-live="polite">
+            <div class="hud-item"><span>Shape</span><strong id="shapeLabel">Circle</strong></div>
+            <div class="hud-item"><span>Health</span><strong id="healthLabel">3 / 3</strong></div>
+            <div class="hud-item"><span>Speed</span><strong id="speedLabel">0</strong></div>
+          </div>
+
+          <div class="shape-picker" aria-label="Choose a shape">
+            <button class="shape-button active" type="button" data-shape="circle" aria-pressed="true">
+              <span class="picker-shape picker-circle" aria-hidden="true"></span><span>Circle</span><kbd data-bind="circle">1</kbd>
+            </button>
+            <button class="shape-button" type="button" data-shape="square" aria-pressed="false">
+              <span class="picker-shape picker-square" aria-hidden="true"></span><span>Square</span><kbd data-bind="square">2</kbd>
+            </button>
+            <button class="shape-button" type="button" data-shape="triangle" aria-pressed="false">
+              <span class="picker-shape picker-triangle" aria-hidden="true"></span><span>Triangle</span><kbd data-bind="triangle">3</kbd>
+            </button>
+          </div>
+          <p class="buffer-status" id="bufferStatus" aria-live="polite" hidden></p>
+
+          <div class="objective">
+            <span>Objective</span>
+            <p id="objectiveLabel">Defeat the sentry</p>
+          </div>
+
+          <ul class="controls-list">
+            <li><span>Circle move</span><span><kbd data-bind="left">A</kbd> <kbd data-bind="right">D</kbd> / <kbd data-bind="leftAlt">←</kbd> <kbd data-bind="rightAlt">→</kbd></span></li>
+            <li><span>Switch shape</span><span><kbd data-bind="circle">1</kbd> <kbd data-bind="square">2</kbd> <kbd data-bind="triangle">3</kbd></span></li>
+            <li><span>Square jump</span><kbd data-bind="jump">Space</kbd></li>
+            <li><span>Square block</span><span><kbd data-bind="block">K</kbd> / right click</span></li>
+            <li><span>Triangle attack</span><span><kbd data-bind="attack">J</kbd> / left click</span></li>
+            <li><span>Square / triangle</span><span>Cannot accelerate</span></li>
+          </ul>
+
+          <button class="reset-button" id="resetButton" type="button">Reset room <kbd data-bind="reset">R</kbd></button>
+        </aside>
+      </main>
+
+      <footer class="site-footer">
+        <span>ShapeShift Gym · Prototype</span>
+        <span>Built for the AI Browser Game Jam</span>
+      </footer>
+    </div>
+
+    <dialog class="settings-dialog" id="settingsDialog" aria-labelledby="settingsTitle" aria-describedby="settingsDescription">
+      <div class="settings-header">
+        <div>
+          <p class="eyebrow">Settings</p>
+          <h2 id="settingsTitle">Keybinds</h2>
+        </div>
+        <button class="settings-close" id="closeSettingsButton" type="button" aria-label="Close settings">×</button>
+      </div>
+      <p class="settings-description" id="settingsDescription">Select a binding, then press a key. Changes save automatically. Mouse shortcuts remain left click to attack and right click to block.</p>
+      <div class="keybind-list" id="keybindList"></div>
+      <p class="settings-status" id="settingsStatus" aria-live="polite"></p>
+      <div class="settings-actions">
+        <button class="reset-button" id="resetKeybindsButton" type="button">Reset defaults</button>
+        <button class="button button-primary" id="doneSettingsButton" type="button">Done</button>
+      </div>
+    </dialog>
+    <script src="levels.js"></script>
+    <script src="custom-levels.js"></script>
+    <script src="upgrades.js"></script>
+    <script src="keybinds.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>

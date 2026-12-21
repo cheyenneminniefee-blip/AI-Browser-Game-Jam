@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Create and playtest custom ShapeShift Gym levels in your browser." />
+    <meta name="theme-color" content="#0d1020" />
+    <title>Level Creator — ShapeShift Gym</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="level-creator.css" />
+  </head>
+  <body class="creator-body">
+    <div class="site-shell creator-shell">
+      <header class="site-header">
+        <a class="brand" href="index.html" aria-label="ShapeShift Gym homepage">
+          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="#c6f56f" />
+            <rect x="21" y="4" width="14" height="14" rx="2" fill="#72e4f5" transform="rotate(12 28 11)" />
+            <polygon points="20,35 27,21 34,35" fill="#ff9b71" />
+          </svg>
+          <span>ShapeShift <strong>Gym</strong></span>
+        </a>
+        <nav class="creator-nav" aria-label="Creator navigation">
+          <a class="back-link" href="index.html">Homepage</a>
+          <a class="back-link" href="game.html">Play game</a>
+        </nav>
+      </header>
+
+      <main class="creator-main">
+        <section class="creator-heading" aria-labelledby="creator-title">
+          <div>
+            <p class="eyebrow">Browser level editor</p>
+            <h1 id="creator-title">Build your own <span>room.</span></h1>
+            <p class="creator-intro">Draw a course, choose your enemies, and playtest it with the same movement and combat as the campaign.</p>
+          </div>
+          <div class="creator-actions">
+            <button class="button button-secondary" id="newLevelButton" type="button">New level</button>
+            <button class="button button-secondary" id="saveLevelButton" type="button">Save level</button>
+            <button class="button button-primary" id="playtestButton" type="button">Playtest</button>
+          </div>
+        </section>
+
+        <div class="creator-layout">
+          <aside class="creator-panel creator-settings" aria-label="Level settings and tools">
+            <div class="panel-heading">
+              <p class="eyebrow">Room setup</p>
+              <h2>Level details</h2>
+            </div>
+            <label class="field" for="levelName">
+              <span>Name</span>
+              <input id="levelName" type="text" maxlength="80" value="My custom room" />
+            </label>
+            <label class="field" for="levelDescription">
+              <span>Description</span>
+              <textarea id="levelDescription" maxlength="240" rows="3">A custom ShapeShift Gym room.</textarea>
+            </label>
+            <div class="field-row">
+              <label class="field" for="levelWidth">
+                <span>Width</span>
+                <input id="levelWidth" type="number" min="1280" max="5000" step="any" value="1296" />
+              </label>
+              <label class="field" for="levelHeight">
+                <span>Height</span>
+                <input id="levelHeight" type="number" min="720" max="4000" step="any" value="720" />
+              </label>
+            </div>
+            <button class="button button-secondary full-width" id="applySizeButton" type="button">Apply size</button>
+
+            <fieldset class="tool-picker">
+              <legend>Build tools</legend>
+              <div class="tool-grid">
+                <button class="tool-button active" type="button" data-tool="platform" aria-pressed="true"><span>Platform</span><small>Drag · solid</small></button>
+                <button class="tool-button" type="button" data-tool="oneWay" aria-pressed="false"><span>One-way</span><small>Drag · parkour</small></button>
+                <button class="tool-button" type="button" data-tool="spawn" aria-pressed="false"><span>Spawn</span><small>Click to place</small></button>
+                <button class="tool-button" type="button" data-tool="goal" aria-pressed="false"><span>Exit</span><small>Click to place/move</small></button>
+                <button class="tool-button" type="button" data-tool="sentry" aria-pressed="false"><span>Sentry</span><small>Click to place</small></button>
+                <button class="tool-button" type="button" data-tool="rusher" aria-pressed="false"><span>Rusher</span><small>Click to place</small></button>
+                <button class="tool-button" type="button" data-tool="hoppler" aria-pressed="false"><span>Hoppler</span><small>Click to place</small></button>
+                <button class="tool-button" type="button" data-tool="boss" aria-pressed="false"><span>Boss</span><small>Click to place</small></button>
+                <button class="tool-button tool-erase" type="button" data-tool="erase" aria-pressed="false"><span>Erase</span><small>Click to remove</small></button>
+              </div>
+            </fieldset>
+            <p class="editor-help" id="editorHelp">Drag on the canvas to draw a solid platform.</p>
+          </aside>
+
+          <section class="creator-workspace" aria-label="Level editor canvas">
+            <div class="workspace-bar">
+              <span id="levelStats">1296 × 720 · 1 platforms · 1 enemies</span>
+              <span>Grid 18 px · circle hitbox 36 px · <span id="editorCoordinates">0, 0</span></span>
+            </div>
+            <div class="editor-canvas-wrap">
+              <canvas id="editorCanvas" width="1296" height="720" aria-label="Custom level editing canvas">Your browser does not support canvas.</canvas>
+            </div>
+            <p class="editor-tip">Solid platforms block from every side. One-way platforms can be jumped through from below. The exit unlocks after every enemy is defeated. Use Erase to remove the exit, then choose Exit to place a new one.</p>
+          </section>
+
+          <aside class="creator-panel creator-library" aria-label="Saved levels">
+            <div class="panel-heading">
+              <p class="eyebrow">Local library</p>
+              <h2>My levels</h2>
+            </div>
+            <p class="library-intro">Saved in this browser. Play a room at any time.</p>
+            <div class="saved-levels" id="savedLevels"></div>
+            <button class="button button-secondary full-width delete-level" id="deleteLevelButton" type="button">Delete saved level</button>
+            <p class="editor-status" id="editorStatus" role="status" aria-live="polite"></p>
+          </aside>
+        </div>
+      </main>
+
+      <footer class="site-footer">
+        <span>ShapeShift Gym · Level Creator</span>
+        <span>Custom rooms stay in your browser</span>
+      </footer>
+    </div>
+    <script src="custom-levels.js"></script>
+    <script src="level-creator.js"></script>
+  </body>
+</html>
