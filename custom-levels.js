@@ -75,7 +75,11 @@
         errors.push("Spawn shape must be circle, square, or triangle.");
       }
     }
-    validateRect(level.goal, "Goal", level.width, level.height, errors);
+    if (!level.goal) {
+      errors.push("An exit is required before saving or playtesting.");
+    } else {
+      validateRect(level.goal, "Goal", level.width, level.height, errors);
+    }
     if (!Array.isArray(level.enemies)) {
       errors.push("Enemies must be a list.");
     } else {

@@ -2,17 +2,18 @@
   "use strict";
 
   const customLevelManager = typeof module !== "undefined" && module.exports ? require("./custom-levels.js") : window.ShapeShiftCustomLevels;
-  const GRID = 20;
+  const CIRCLE_HITBOX = 36;
+  const GRID = CIRCLE_HITBOX / 2;
   const TOOL_HELP = {
     platform: "Drag on the canvas to draw a solid platform.",
     oneWay: "Drag to draw a one-way parkour platform.",
     spawn: "Click to place the player spawn.",
-    goal: "Click to place the exit.",
+    goal: "Click to place or move the exit.",
     sentry: "Click to place a sentry.",
     rusher: "Click to place a charging rusher.",
     hoppler: "Click to place a jumping hoppler.",
     boss: "Click to place a multi-phase boss.",
-    erase: "Click an enemy or platform to remove it."
+    erase: "Click an enemy, platform, or exit to remove it."
   };
 
   let idCounter = 0;
@@ -36,12 +37,12 @@
       name: "My custom room",
       description: "A custom ShapeShift Gym room.",
       custom: true,
-      width: 1280,
+      width: 1296,
       height: 720,
-      platforms: [{ x: 0, y: 650, w: 1280, h: 70 }],
-      spawn: { x: 120, y: 632, shape: "circle" },
-      goal: { x: 1190, y: 580, w: 50, h: 70 },
-      enemies: [{ type: "sentry", x: 930, y: 628, health: 1, fireTimer: 1.4 }],
+      platforms: [{ x: 0, y: 648, w: 1296, h: 72 }],
+      spawn: { x: 126, y: 630, shape: "circle" },
+      goal: { x: 1188, y: 576, w: 72, h: 72 },
+      enemies: [{ type: "sentry", x: 936, y: 626, health: 1, fireTimer: 1.4 }],
       next: []
     };
   }
@@ -53,7 +54,7 @@
       x,
       y,
       w: Math.max(GRID, Math.abs(end.x - start.x)),
-      h: oneWay ? GRID : Math.max(30, Math.abs(end.y - start.y)),
+      h: oneWay ? GRID : Math.max(GRID, Math.abs(end.y - start.y)),
       ...(oneWay ? { oneWay: true } : {})
     };
   }
@@ -81,15 +82,15 @@
   function makeSpawn(point, level) {
     const platform = nearbyPlatform(point, level);
     return {
-      x: clamp(point.x, 18, level.width - 18),
-      y: clamp(platform ? platform.y - 18 : point.y, 18, level.height - 18),
+      x: clamp(point.x, GRID, level.width - GRID),
+      y: clamp(platform ? platform.y - GRID : point.y, GRID, level.height - GRID),
       shape: "circle"
     };
   }
 
   function makeGoal(point, level) {
-    const w = 50;
-    const h = 70;
+    const w = GRID * 4;
+    const h = GRID * 4;
     const platform = nearbyPlatform(point, level);
     return {
       x: clamp(point.x - w / 2, 0, level.width - w),
@@ -140,6 +141,7 @@
   }
 
   const api = {
+    CIRCLE_HITBOX,
     GRID,
     createDefaultLevel,
     rectFromPoints,
@@ -268,31 +270,38 @@
     context.fillRect(0, 0, level.width, level.height);
     context.strokeStyle = "rgba(255, 255, 255, 0.045)";
     context.lineWidth = 1;
-    for (let x = 0; x <= level.width; x += GRID * 2) {
+    for (let x = 0; x <= level.width; x += GRID) {
       context.beginPath();
       context.moveTo(x, 0);
       context.lineTo(x, level.height);
       context.stroke();
     }
-    for (let y = 0; y <= level.height; y += GRID * 2) {
+    for (let y = 0; y <= level.height; y += GRID) {
       context.beginPath();
       context.moveTo(0, y);
       context.lineTo(level.width, y);
       context.stroke();
     }
     level.platforms.forEach(drawPlatform);
-    context.fillStyle = "rgba(198, 245, 111, 0.16)";
-    context.fillRect(level.goal.x, level.goal.y, level.goal.w, level.goal.h);
-    context.strokeStyle = "#c6f56f";
-    context.lineWidth = 3;
-    context.strokeRect(level.goal.x, level.goal.y, level.goal.w, level.goal.h);
-    context.fillStyle = "#c6f56f";
-    context.font = "14px monospace";
-    context.textAlign = "center";
-    context.fillText("EXIT", level.goal.x + level.goal.w / 2, level.goal.y - 10);
+    if (level.goal) {
+      context.fillStyle = "rgba(198, 245, 111, 0.16)";
+      context.fillRect(level.goal.x, level.goal.y, level.goal.w, level.goal.h);
+      context.strokeStyle = "#c6f56f";
+      context.lineWidth = 3;
+      context.strokeRect(level.goal.x, level.goal.y, level.goal.w, level.goal.h);
+      context.fillStyle = "#c6f56f";
+      context.font = "14px monospace";
+      context.textAlign = "center";
+      context.fillText("EXIT", level.goal.x + level.goal.w / 2, level.goal.y - 10);
+    } else {
+      context.fillStyle = "#a4acc2";
+      context.font = "14px monospace";
+      context.textAlign = "center";
+      context.fillText("NO EXIT - CHOOSE EXIT TO PLACE ONE", level.width / 2, 36);
+    }
     context.fillStyle = "#72e4f5";
     context.beginPath();
-    context.arc(level.spawn.x, level.spawn.y, 18, 0, Math.PI * 2);
+    context.arc(level.spawn.x, level.spawn.y, GRID, 0, Math.PI * 2);
     context.fill();
     context.fillStyle = "#72e4f5";
     context.font = "12px monospace";
@@ -329,6 +338,15 @@
   }
 
   function eraseAt(point) {
+    if (
+      level.goal &&
+      point.x >= level.goal.x && point.x <= level.goal.x + level.goal.w &&
+      point.y >= level.goal.y && point.y <= level.goal.y + level.goal.h
+    ) {
+      level.goal = null;
+      setStatus("Exit removed. Choose Exit and click to place a new one.");
+      return;
+    }
     const enemyIndex = level.enemies.findIndex((enemy) =>
       Math.abs(enemy.x - point.x) <= enemyHalfWidth(enemy.type) + GRID &&
       Math.abs(enemy.y - point.y) <= enemyHalfHeight(enemy.type) + GRID
