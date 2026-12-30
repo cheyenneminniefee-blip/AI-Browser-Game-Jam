@@ -140,6 +140,32 @@
     return enemy;
   }
 
+  function slugify(value) {
+    return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "shapeshift-level";
+  }
+
+  function serializeLevel(level) {
+    return `${JSON.stringify(customLevelManager.normalizeLevel(level), null, 2)}\n`;
+  }
+
+  function parseImportedLevels(text) {
+    const parsed = JSON.parse(text);
+    const candidates = Array.isArray(parsed) ? parsed : [parsed];
+    if (candidates.length === 0 || candidates.length > 100) {
+      throw new Error("Import one level or a list of up to 100 levels.");
+    }
+    return candidates.map((candidate) => {
+      if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
+        throw new Error("Each imported level must be an object.");
+      }
+      const imported = JSON.parse(JSON.stringify(candidate));
+      imported.id = makeId();
+      imported.custom = true;
+      imported.next = [];
+      return customLevelManager.normalizeLevel(imported);
+    });
+  }
+
   const api = {
     CIRCLE_HITBOX,
     GRID,
@@ -149,7 +175,10 @@
     makeSpawn,
     makeGoal,
     makeEnemy,
-    snap
+    snap,
+    slugify,
+    serializeLevel,
+    parseImportedLevels
   };
 
   if (typeof module !== "undefined" && module.exports) {
@@ -175,6 +204,9 @@
     newLevel: document.getElementById("newLevelButton"),
     save: document.getElementById("saveLevelButton"),
     playtest: document.getElementById("playtestButton"),
+    exportLevel: document.getElementById("exportLevelButton"),
+    importLevel: document.getElementById("importLevelButton"),
+    importInput: document.getElementById("importLevelInput"),
     delete: document.getElementById("deleteLevelButton"),
     savedLevels: document.getElementById("savedLevels"),
     status: document.getElementById("editorStatus"),
@@ -527,6 +559,47 @@
     }
   }
 
+  function exportCurrentLevel() {
+    if (!syncLevelFromInputs()) {
+      return;
+    }
+    try {
+      const blob = new Blob([serializeLevel(level)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${slugify(level.name)}.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setStatus(`Exported “${level.name}”.`);
+    } catch (error) {
+      setStatus(`Export failed: ${error.message}`, true);
+    }
+  }
+
+  function importLevels(text) {
+    try {
+      const imported = parseImportedLevels(text);
+      const existingIds = new Set(customLevelManager.listLevels().map((saved) => saved.id));
+      for (const importedLevel of imported) {
+        while (existingIds.has(importedLevel.id)) {
+          importedLevel.id = makeId();
+        }
+        existingIds.add(importedLevel.id);
+      }
+      const saved = imported.map((importedLevel) => customLevelManager.saveLevel(importedLevel));
+      level = saved[0];
+      syncInputs();
+      refreshSavedLevels();
+      drawEditor();
+      setStatus(saved.length === 1 ? `Imported “${saved[0].name}” as a new level.` : `Imported ${saved.length} levels as new rooms.`);
+    } catch (error) {
+      setStatus(`Import failed: ${error.message}`, true);
+    }
+  }
+
   ui.applySize.addEventListener("click", () => {
     if (syncLevelFromInputs()) {
       syncInputs();
@@ -543,6 +616,20 @@
   });
   ui.save.addEventListener("click", saveCurrentLevel);
   ui.playtest.addEventListener("click", playtestCurrentLevel);
+  ui.exportLevel.addEventListener("click", exportCurrentLevel);
+  ui.importLevel.addEventListener("click", () => ui.importInput.click());
+  ui.importInput.addEventListener("change", async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) {
+      return;
+    }
+    try {
+      importLevels(await file.text());
+    } catch (error) {
+      setStatus(`Import failed: ${error.message}`, true);
+    }
+    event.target.value = "";
+  });
   ui.delete.addEventListener("click", () => {
     if (!customLevelManager.getLevel(level.id)) {
       return;

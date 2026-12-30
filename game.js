@@ -863,13 +863,22 @@
       name.textContent = level.name;
       const description = document.createElement("span");
       description.textContent = level.description;
-      button.append(name, description);
+      const leadsDirectlyToBoss = levelManager.getNextLevels(level).some((next) => next.id === "boss-arena");
+      if (level.id === "boss-arena" || leadsDirectlyToBoss) {
+        button.classList.add("boss-route");
+        const tag = document.createElement("small");
+        tag.className = "room-map-tag";
+        tag.textContent = level.id === "boss-arena" ? "FINAL BOSS" : "BOSS NEXT";
+        button.append(name, description, tag);
+      } else {
+        button.append(name, description);
+      }
       button.addEventListener("click", () => chooseRoom(level.id));
       ui.roomMapOptions.append(button);
     }
     ui.roomMapOptions.hidden = roomChoices.length === 0;
     ui.restartButton.hidden = roomChoices.length > 0;
-    showMessage("Route complete", "Choose the next room", "Select a branch on the map.");
+    showMessage("Route complete", "Choose the next room", "Select a branch. Routes converge at the Boss Arena; final rooms are marked.");
   }
 
   function chooseRoom(levelId) {

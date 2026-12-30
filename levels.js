@@ -49,7 +49,7 @@
       ],
       goal: GOAL,
       spawn: { x: 120, shape: "circle" },
-      next: [],
+      next: ["boss-arena"],
       enemies: [{ x: 950, health: 1, fireTimer: 1.4 }]
     },
     {
@@ -96,7 +96,7 @@
       ],
       goal: GOAL,
       spawn: { x: 120, shape: "circle" },
-      next: [],
+      next: ["grand-circuit"],
       enemies: [{ x: 900, health: 1, fireTimer: 1.8 }]
     },
     {
@@ -139,7 +139,7 @@
       ],
       goal: makeGoal(2200),
       spawn: { x: 100, shape: "circle" },
-      next: [],
+      next: ["grand-circuit"],
       enemies: [
         { x: 750, health: 1, fireTimer: 2.0 },
         { x: 1300, health: 1, fireTimer: 2.2 }
@@ -165,7 +165,7 @@
       ],
       goal: { x: 350, y: 220, w: 50, h: 70 },
       spawn: { x: 120, shape: "circle" },
-      next: [],
+      next: ["grand-circuit"],
       enemies: [{ x: 700, y: 868, health: 1, fireTimer: 4.5 }]
     },
     {
@@ -191,7 +191,7 @@
       ],
       goal: { x: 350, y: 220, w: 50, h: 70 },
       spawn: { x: 100, shape: "circle" },
-      next: [],
+      next: ["grand-circuit"],
       enemies: [
         { x: 700, y: 988, health: 1, fireTimer: 5.0 },
         { x: 700, y: 508, health: 1, fireTimer: 5.5 }

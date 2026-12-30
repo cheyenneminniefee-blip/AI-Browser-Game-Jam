@@ -99,8 +99,13 @@
               <p class="eyebrow">Local library</p>
               <h2>My levels</h2>
             </div>
-            <p class="library-intro">Saved in this browser. Play a room at any time.</p>
+            <p class="library-intro">Saved in this browser. Import or export JSON to share rooms.</p>
             <div class="saved-levels" id="savedLevels"></div>
+            <div class="library-actions">
+              <button class="button button-secondary" id="exportLevelButton" type="button">Export JSON</button>
+              <button class="button button-secondary" id="importLevelButton" type="button">Import JSON</button>
+              <input id="importLevelInput" type="file" accept=".json,application/json" hidden />
+            </div>
             <button class="button button-secondary full-width delete-level" id="deleteLevelButton" type="button">Delete saved level</button>
             <p class="editor-status" id="editorStatus" role="status" aria-live="polite"></p>
           </aside>

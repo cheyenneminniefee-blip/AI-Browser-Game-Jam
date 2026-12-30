@@ -305,8 +305,20 @@
   color: var(--lime);
 }
 
-.delete-level {
+.library-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
   margin-top: 18px;
+}
+
+.library-actions .button {
+  padding: 0 10px;
+  font-size: 0.75rem;
+}
+
+.delete-level {
+  margin-top: 10px;
   color: var(--orange);
 }
 
