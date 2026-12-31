@@ -6,9 +6,10 @@
   const SHAPES = new Set(["circle", "square", "triangle"]);
   const ENEMY_TYPES = new Set(["sentry", "rusher", "hoppler", "turret", "orbiter", "boss"]);
   const HAZARD_TYPES = new Set(["spikes", "laser"]);
+  const HINT_ACTIONS = new Set(["jump", "block", "attack", "circle"]);
   const MIN_WIDTH = 1280;
   const MIN_HEIGHT = 720;
-  const MAX_WIDTH = 5000;
+  const MAX_WIDTH = 6000;
   const MAX_HEIGHT = 4000;
 
   function clone(value) {
@@ -135,6 +136,30 @@
             if (hazard.activeFor !== undefined && (!isFiniteNumber(hazard.activeFor) || hazard.activeFor <= 0)) {
               errors.push(`Laser ${index + 1} active time must be positive.`);
             }
+          }
+        });
+      }
+    }
+    if (level.hints !== undefined) {
+      if (!Array.isArray(level.hints)) {
+        errors.push("Hints must be a list.");
+      } else {
+        level.hints.forEach((hint, index) => {
+          if (!hint || typeof hint !== "object" || Array.isArray(hint)) {
+            errors.push(`Hint ${index + 1} must be an object.`);
+            return;
+          }
+          if (!isFiniteNumber(hint.x) || !isFiniteNumber(hint.until) || hint.x < 0 || hint.until < hint.x || hint.until > level.width) {
+            errors.push(`Hint ${index + 1} needs valid x and until positions.`);
+          }
+          if (typeof hint.text !== "string" || !hint.text.trim()) {
+            errors.push(`Hint ${index + 1} needs text.`);
+          }
+          if (hint.title !== undefined && typeof hint.title !== "string") {
+            errors.push(`Hint ${index + 1} title must be text.`);
+          }
+          if (hint.action !== undefined && !HINT_ACTIONS.has(hint.action)) {
+            errors.push(`Hint ${index + 1} has an unsupported action.`);
           }
         });
       }

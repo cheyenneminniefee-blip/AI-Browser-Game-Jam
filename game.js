@@ -116,6 +116,9 @@
         return copy;
       }),
       hazards: (level.hazards || []).map((hazard) => ({ ...hazard })),
+      hints: (level.hints || []).map((hint) => ({ ...hint })),
+      hintIndex: 0,
+      tutorialActions: { jump: false, block: false, attack: false, circle: false },
       time: 0,
       goal: { ...level.goal },
       player: createPlayer(level),
@@ -188,6 +191,9 @@
     }
     player.shape = nextShape;
     player.y = nextY;
+    if (nextShape === "circle" && state.tutorialActions) {
+      state.tutorialActions.circle = true;
+    }
     player.blocking = false;
     player.morphFlash = 0.16;
     state.switchBuffer = null;
@@ -208,6 +214,9 @@
     }
     player.vy = -JUMP_SPEED;
     player.onGround = false;
+    if (state.tutorialActions) {
+      state.tutorialActions.jump = true;
+    }
     return true;
   }
 
@@ -234,6 +243,9 @@
     }
     player.attackTimer = 0.18;
     player.attackCooldown = 0.36 * (player.attackCooldownMultiplier || 1);
+    if (state.tutorialActions) {
+      state.tutorialActions.attack = true;
+    }
     for (const enemy of state.enemies) {
       if (!enemy.alive) {
         continue;
@@ -433,6 +445,9 @@
     }
     player.vy = Math.min(player.vy + GRAVITY * dt, MAX_FALL_SPEED * (player.fallSpeedMultiplier || 1));
     player.blocking = player.shape === "square" && Boolean(input.block);
+    if (player.blocking && state.tutorialActions) {
+      state.tutorialActions.block = true;
+    }
     moveHorizontal(state, dt);
     moveVertical(state, dt);
     if (player.shape === "circle") {
@@ -803,6 +818,33 @@
     state.particles = state.particles.filter((particle) => particle.life > 0);
   }
 
+  function getActiveHint(state) {
+    const hint = state.hints && state.hints[state.hintIndex];
+    if (!hint || state.player.x < hint.x) {
+      return null;
+    }
+    return hint;
+  }
+
+  function updateTutorial(state) {
+    if (!state.hints || state.hints.length === 0) {
+      return;
+    }
+    const actions = state.tutorialActions || {};
+    while (state.hintIndex < state.hints.length) {
+      const hint = state.hints[state.hintIndex];
+      if (state.player.x < hint.x) {
+        break;
+      }
+      const actionDone = !hint.action || Boolean(actions[hint.action]);
+      const until = hint.until ?? hint.x;
+      if (state.player.x < until || !actionDone) {
+        break;
+      }
+      state.hintIndex += 1;
+    }
+  }
+
   function update(state, dt, input = {}) {
     if (state.status !== "playing") {
       state.switchBuffer = null;
@@ -812,6 +854,7 @@
     state.time = (state.time || 0) + dt;
     updatePlatforms(state, dt);
     updatePlayer(state, dt, input);
+    updateTutorial(state);
     updateEnemies(state, dt);
     updateBullets(state, dt);
     updateHazards(state);
@@ -848,6 +891,8 @@
       updateBullets,
       updateHazards,
       isHazardActive,
+      getActiveHint,
+      updateTutorial,
       update
     };
     return;
@@ -877,6 +922,9 @@
     healthLabel: document.getElementById("healthLabel"),
     speedLabel: document.getElementById("speedLabel"),
     objectiveLabel: document.getElementById("objectiveLabel"),
+    tutorialHint: document.getElementById("tutorialHint"),
+    tutorialHintTitle: document.getElementById("tutorialHintTitle"),
+    tutorialHintText: document.getElementById("tutorialHintText"),
     bufferStatus: document.getElementById("bufferStatus"),
     message: document.getElementById("gameMessage"),
     messageEyebrow: document.getElementById("messageEyebrow"),
@@ -1018,7 +1066,7 @@
   function getObjective() {
     const player = state.player;
     if (state.enemies.some((enemy) => enemy.alive)) {
-      if (state.levelIndex === 0) {
+      if (state.levelId === "momentum-gym") {
         if (player.x < 330) {
           return "Circle: roll through the tunnel";
         }
@@ -1039,6 +1087,12 @@
     ui.healthLabel.textContent = `${player.health} / ${player.maxHealth}`;
     ui.speedLabel.textContent = String(Math.round(Math.abs(player.vx)));
     ui.objectiveLabel.textContent = getObjective();
+    const activeHint = getActiveHint(state);
+    ui.tutorialHint.hidden = !activeHint || state.status !== "playing";
+    if (activeHint) {
+      ui.tutorialHintTitle.textContent = activeHint.title;
+      ui.tutorialHintText.textContent = activeHint.text;
+    }
     if (state.switchBuffer) {
       const queuedShape = state.switchBuffer;
       ui.bufferStatus.hidden = false;

@@ -21,6 +21,46 @@
   const laser = (x, y, w, h, period = 3, offset = 0, activeFor = 1.1) => ({ type: "laser", x, y, w, h, period, offset, activeFor });
   const LEVELS = [
     {
+      id: "tutorial",
+      name: "Tutorial: ShapeShift Gym",
+      description: "A long guided run through movement, shapes, combat, and hazards.",
+      width: 5200,
+      height: 720,
+      platforms: [
+        makeFloor(5200),
+        { x: 800, y: 590, w: 42, h: 60 },
+        { x: 1100, y: 560, w: 180, h: 30 },
+        { x: 2500, y: 570, w: 180, h: 40 },
+        parkourPlatform(2800, 560, 160),
+        movingPlatform(3000, 500, 140, 20, 100, 0, 1.2),
+        parkourPlatform(3200, 500, 160),
+        { x: 4100, y: 590, w: 42, h: 60 },
+        parkourPlatform(4300, 540, 160)
+      ],
+      goal: makeGoal(5200),
+      spawn: { x: 120, y: 632, shape: "circle" },
+      next: ["momentum-gym"],
+      enemies: [
+        { x: 1900, y: 628, type: "sentry", health: 1, fireTimer: 1.8 },
+        { x: 4700, y: 626, type: "turret", health: 2 }
+      ],
+      hazards: [
+        spikes(3600, 630, 100),
+        laser(3900, 500, 8, 150, 3, 0, 1.1),
+        spikes(4200, 630, 80)
+      ],
+      hints: [
+        { x: 0, until: 650, title: "01 · Roll", text: "Circle form: hold A/D or the arrow keys to move. Only the circle accelerates, so build momentum." },
+        { x: 650, until: 1200, title: "02 · Jump", text: "Press 2 for Square form, then press Space to jump over the wall.", action: "jump" },
+        { x: 1200, until: 1800, title: "03 · Block", text: "Stay Square and hold K or right-click to block incoming shots from the front.", action: "block" },
+        { x: 1800, until: 2400, title: "04 · Attack", text: "Press 3 for Triangle form. Press J or left-click near an enemy to attack.", action: "attack" },
+        { x: 2400, until: 3100, title: "05 · Keep momentum", text: "Press 1 to return to Circle. Roll through the low tunnel without losing speed.", action: "circle" },
+        { x: 3100, until: 3800, title: "06 · Moving ledges", text: "Cyan platforms move. Ride them, switch to Square, and jump between ledges." },
+        { x: 3800, until: 4500, title: "07 · Hazards", text: "Red spikes hurt on contact. Jump over spikes and wait for laser beams to switch off." },
+        { x: 4500, until: 5200, title: "08 · Finish", text: "Defeat the turret with Triangle attacks, then reach the green exit." }
+      ]
+    },
+    {
       id: "momentum-gym",
       name: "Momentum Gym",
       description: "Roll through the tunnel, jump the wall, and try the moving ledge.",
