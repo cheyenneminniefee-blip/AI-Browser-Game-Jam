@@ -63,9 +63,9 @@
   function createEnemies(level) {
     return level.enemies.map((enemy) => {
       const type = enemy.type || "sentry";
-      const health = enemy.health ?? (type === "boss" ? 6 : 1);
-      const halfWidth = type === "rusher" ? 26 : type === "boss" ? 38 : 22;
-      const halfHeight = type === "hoppler" ? 20 : type === "boss" ? 38 : 22;
+      const health = enemy.health ?? (type === "boss" ? 6 : type === "turret" || type === "orbiter" ? 2 : 1);
+      const halfWidth = type === "rusher" ? 26 : type === "boss" ? 38 : type === "turret" ? 24 : type === "orbiter" ? 20 : 22;
+      const halfHeight = type === "hoppler" ? 20 : type === "boss" ? 38 : type === "turret" ? 24 : type === "orbiter" ? 20 : 22;
       const y = enemy.y ?? level.platforms[0].y - halfHeight;
       return {
         type,
@@ -80,13 +80,16 @@
         alive: true,
         vx: 0,
         vy: 0,
-        onGround: type !== "boss",
+        onGround: type !== "boss" && type !== "orbiter",
         facing: -1,
         phase: 1,
         animation: 0,
         patternTimer: enemy.patternTimer ?? 1.0,
         jumpTimer: enemy.jumpTimer ?? 1.2,
-        fireTimer: enemy.fireTimer ?? 1.4,
+        fireTimer: enemy.fireTimer ?? (type === "turret" ? 1.8 : type === "orbiter" ? 2.2 : 1.4),
+        orbitSpeed: enemy.orbitSpeed ?? 1.2,
+        orbitRangeX: enemy.orbitRangeX ?? 80,
+        orbitRangeY: enemy.orbitRangeY ?? 50,
         hitFlash: 0
       };
     });
@@ -103,7 +106,17 @@
       custom: Boolean(level.custom),
       width: level.width || WIDTH,
       height: level.height || HEIGHT,
-      platforms: level.platforms.map((platform) => ({ ...platform })),
+      platforms: level.platforms.map((platform) => {
+        const copy = { ...platform };
+        if (platform.moveX || platform.moveY) {
+          copy.baseX = platform.x;
+          copy.baseY = platform.y;
+          copy.motionTime = platform.phase || 0;
+        }
+        return copy;
+      }),
+      hazards: (level.hazards || []).map((hazard) => ({ ...hazard })),
+      time: 0,
       goal: { ...level.goal },
       player: createPlayer(level),
       enemies: createEnemies(level),
@@ -351,6 +364,42 @@
     }
   }
 
+  function isRidingPlatform(entity, halfWidth, halfHeight, platform, previousX, previousY) {
+    return entity.onGround &&
+      Math.abs(entity.y + halfHeight - previousY) <= 2 &&
+      entity.x + halfWidth > previousX &&
+      entity.x - halfWidth < previousX + platform.w;
+  }
+
+  function updatePlatforms(state, dt) {
+    const player = state.player;
+    const metrics = SHAPE_METRICS[player.shape];
+    for (const platform of state.platforms) {
+      const previousX = platform.x;
+      const previousY = platform.y;
+      if (platform.moveX || platform.moveY) {
+        platform.motionTime = (platform.motionTime || 0) + dt * (platform.speed || 1);
+        platform.x = (platform.baseX ?? previousX) + Math.sin(platform.motionTime) * (platform.moveX || 0);
+        platform.y = (platform.baseY ?? previousY) + Math.sin(platform.motionTime) * (platform.moveY || 0);
+      }
+      const deltaX = platform.x - previousX;
+      const deltaY = platform.y - previousY;
+      if (deltaX === 0 && deltaY === 0) {
+        continue;
+      }
+      if (isRidingPlatform(player, metrics.halfWidth, metrics.halfHeight, platform, previousX, previousY)) {
+        player.x += deltaX;
+        player.y += deltaY;
+      }
+      for (const enemy of state.enemies) {
+        if (enemy.alive && isRidingPlatform(enemy, enemy.halfWidth, enemy.halfHeight, platform, previousX, previousY)) {
+          enemy.x += deltaX;
+          enemy.y += deltaY;
+        }
+      }
+    }
+  }
+
   function updatePlayer(state, dt, input = {}) {
     const player = state.player;
     const metrics = SHAPE_METRICS[player.shape];
@@ -587,6 +636,45 @@
         }
         moveEnemyHorizontal(state, enemy, dt);
         moveEnemyVertical(state, enemy, dt);
+      } else if (enemy.type === "turret") {
+        moveEnemyVertical(state, enemy, dt);
+        enemy.facing = Math.sign(player.x - enemy.x || 1);
+        enemy.fireTimer -= dt;
+        if (enemy.fireTimer <= 0) {
+          const aim = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+          for (const offset of [-0.18, 0, 0.18]) {
+            const angle = aim + offset;
+            state.bullets.push({
+              x: enemy.x + Math.cos(angle) * 30,
+              y: enemy.y + Math.sin(angle) * 30,
+              vx: Math.cos(angle) * 230,
+              vy: Math.sin(angle) * 230,
+              life: 4,
+              radius: 6,
+              color: "#ff9b71"
+            });
+          }
+          enemy.fireTimer = 2.2;
+        }
+      } else if (enemy.type === "orbiter") {
+        enemy.animation += dt;
+        enemy.x = enemy.baseX + Math.cos(enemy.animation * enemy.orbitSpeed) * enemy.orbitRangeX;
+        enemy.y = enemy.baseY + Math.sin(enemy.animation * enemy.orbitSpeed) * enemy.orbitRangeY;
+        enemy.facing = Math.sign(player.x - enemy.x || 1);
+        enemy.fireTimer -= dt;
+        if (enemy.fireTimer <= 0) {
+          const aim = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+          state.bullets.push({
+            x: enemy.x + Math.cos(aim) * 24,
+            y: enemy.y + Math.sin(aim) * 24,
+            vx: Math.cos(aim) * 210,
+            vy: Math.sin(aim) * 210,
+            life: 4,
+            radius: 6,
+            color: "#72e4f5"
+          });
+          enemy.fireTimer = 2.0;
+        }
       } else if (enemy.type === "boss") {
         updateBoss(state, enemy, dt);
       } else {
@@ -619,6 +707,39 @@
         } else {
           damagePlayer(state, enemy.x);
         }
+      }
+    }
+  }
+
+  function isHazardActive(state, hazard) {
+    if (hazard.type !== "laser") {
+      return true;
+    }
+    const period = hazard.period || 3;
+    const activeFor = hazard.activeFor ?? period / 2;
+    const offset = hazard.offset || 0;
+    const time = (((state.time || 0) + offset) % period + period) % period;
+    return time < activeFor;
+  }
+
+  function updateHazards(state) {
+    if (state.status !== "playing") {
+      return;
+    }
+    const player = state.player;
+    const bounds = getBounds(player.shape, player.x, player.y);
+    for (const hazard of state.hazards || []) {
+      if (player.invulnerable > 0 || !isHazardActive(state, hazard) || !boundsOverlap(bounds, hazard)) {
+        continue;
+      }
+      const sourceX = hazard.x + hazard.w / 2;
+      const fromFront = (sourceX - player.x) * player.facing >= 0;
+      if (hazard.type === "laser" && player.shape === "square" && player.blocking && fromFront) {
+        state.blocked += 1;
+        player.invulnerable = 0.25;
+        spawnParticles(state, sourceX, hazard.y + hazard.h / 2, "#72e4f5", 6);
+      } else {
+        damagePlayer(state, sourceX);
       }
     }
   }
@@ -688,9 +809,12 @@
       updateParticles(state, dt);
       return;
     }
+    state.time = (state.time || 0) + dt;
+    updatePlatforms(state, dt);
     updatePlayer(state, dt, input);
     updateEnemies(state, dt);
     updateBullets(state, dt);
+    updateHazards(state);
     updateParticles(state, dt);
     const playerBounds = getBounds(state.player.shape, state.player.x, state.player.y);
     const atGoal = boundsOverlap(playerBounds, state.goal);
@@ -719,8 +843,11 @@
       tryJump,
       tryAttack,
       updatePlayer,
+      updatePlatforms,
       updateEnemies,
       updateBullets,
+      updateHazards,
+      isHazardActive,
       update
     };
     return;
@@ -1030,10 +1157,48 @@
 
   function drawPlatforms() {
     for (const platform of state.platforms) {
-      context.fillStyle = "#252e47";
+      const moving = Boolean(platform.moveX || platform.moveY);
+      context.fillStyle = moving ? "#2d3b55" : "#252e47";
       context.fillRect(platform.x, platform.y, platform.w, platform.h);
-      context.fillStyle = "#3a4562";
+      context.fillStyle = moving ? "#72e4f5" : "#3a4562";
       context.fillRect(platform.x, platform.y, platform.w, 4);
+    }
+  }
+
+  function drawHazards() {
+    for (const hazard of state.hazards || []) {
+      if (hazard.type === "spikes") {
+        context.fillStyle = "#ff6b6b";
+        const count = Math.max(1, Math.floor(hazard.w / 20));
+        const step = hazard.w / count;
+        for (let index = 0; index < count; index += 1) {
+          const x = hazard.x + index * step;
+          context.beginPath();
+          context.moveTo(x, hazard.y + hazard.h);
+          context.lineTo(x + step / 2, hazard.y);
+          context.lineTo(x + step, hazard.y + hazard.h);
+          context.closePath();
+          context.fill();
+        }
+        continue;
+      }
+      const active = isHazardActive(state, hazard);
+      context.save();
+      context.globalAlpha = active ? 0.9 : 0.18;
+      context.fillStyle = active ? "#ff6b6b" : "#596079";
+      context.fillRect(hazard.x, hazard.y, hazard.w, hazard.h);
+      context.fillStyle = active ? "#f4f6fb" : "#596079";
+      const centerX = hazard.x + hazard.w / 2;
+      const centerY = hazard.y + hazard.h / 2;
+      const points = hazard.w >= hazard.h
+        ? [[hazard.x, centerY], [hazard.x + hazard.w, centerY]]
+        : [[centerX, hazard.y], [centerX, hazard.y + hazard.h]];
+      for (const point of points) {
+        context.beginPath();
+        context.arc(point[0], point[1], 6, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
     }
   }
 
@@ -1052,6 +1217,22 @@
     context.restore();
   }
 
+  function getEnemyColor(enemy) {
+    if (enemy.type === "boss") {
+      return enemy.phase === 3 ? "#ff6b6b" : enemy.phase === 2 ? "#ff9b71" : "#f4f6fb";
+    }
+    if (enemy.type === "rusher") {
+      return "#ff6b6b";
+    }
+    if (enemy.type === "hoppler") {
+      return "#c6f56f";
+    }
+    if (enemy.type === "orbiter") {
+      return "#72e4f5";
+    }
+    return "#ff9b71";
+  }
+
   function drawEnemies() {
     for (const enemy of state.enemies) {
       if (!enemy.alive) {
@@ -1062,7 +1243,7 @@
       if (enemy.hitFlash > 0) {
         context.globalAlpha = 0.45;
       }
-      const color = enemy.type === "boss" ? (enemy.phase === 3 ? "#ff6b6b" : enemy.phase === 2 ? "#ff9b71" : "#f4f6fb") : enemy.type === "rusher" ? "#ff6b6b" : enemy.type === "hoppler" ? "#c6f56f" : "#ff9b71";
+      const color = getEnemyColor(enemy);
       context.fillStyle = color;
       if (enemy.type === "boss") {
         context.save();
@@ -1102,6 +1283,25 @@
         context.fill();
         context.fillStyle = "#0d1020";
         context.fillRect(4 * enemy.facing - 4, -6, 8, 8);
+      } else if (enemy.type === "orbiter") {
+        context.strokeStyle = color;
+        context.lineWidth = 4;
+        context.beginPath();
+        context.arc(0, 0, 20, 0, Math.PI * 2);
+        context.stroke();
+        context.fillStyle = color;
+        context.beginPath();
+        context.arc(0, 0, 8, 0, Math.PI * 2);
+        context.fill();
+      } else if (enemy.type === "turret") {
+        context.fillRect(-24, -24, 48, 48);
+        context.fillStyle = "#0d1020";
+        context.fillRect(-12, -8, 24, 8);
+        context.fillStyle = color;
+        context.fillRect(enemy.facing > 0 ? 18 : -42, -5, 24, 10);
+        context.fillStyle = "#f4f6fb";
+        context.fillRect(-8, -6, 5, 4);
+        context.fillRect(3, -6, 5, 4);
       } else {
         context.fillRect(-22, -22, 44, 44);
         if (enemy.type === "hoppler") {
@@ -1237,6 +1437,7 @@
     context.translate(-cameraX, -cameraY);
     drawGoal();
     drawPlatforms();
+    drawHazards();
     drawEnemies();
     drawBullets();
     drawParticles();

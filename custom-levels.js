@@ -4,7 +4,8 @@
   const STORAGE_KEY = "shapeshift-gym.custom-levels.v1";
   const ID_PATTERN = /^custom-[a-z0-9][a-z0-9-]*$/i;
   const SHAPES = new Set(["circle", "square", "triangle"]);
-  const ENEMY_TYPES = new Set(["sentry", "rusher", "hoppler", "boss"]);
+  const ENEMY_TYPES = new Set(["sentry", "rusher", "hoppler", "turret", "orbiter", "boss"]);
+  const HAZARD_TYPES = new Set(["spikes", "laser"]);
   const MIN_WIDTH = 1280;
   const MIN_HEIGHT = 720;
   const MAX_WIDTH = 5000;
@@ -61,7 +62,20 @@
     if (!Array.isArray(level.platforms) || level.platforms.length === 0) {
       errors.push("Add at least one platform.");
     } else {
-      level.platforms.forEach((platform, index) => validateRect(platform, `Platform ${index + 1}`, level.width, level.height, errors));
+      level.platforms.forEach((platform, index) => {
+        validateRect(platform, `Platform ${index + 1}`, level.width, level.height, errors);
+        if (!platform || typeof platform !== "object") {
+          return;
+        }
+        for (const key of ["moveX", "moveY"]) {
+          if (platform[key] !== undefined && (!isFiniteNumber(platform[key]) || platform[key] < 0)) {
+            errors.push(`Platform ${index + 1} ${key} must be a non-negative number.`);
+          }
+        }
+        if (platform.speed !== undefined && (!isFiniteNumber(platform.speed) || platform.speed <= 0)) {
+          errors.push(`Platform ${index + 1} speed must be positive.`);
+        }
+      });
     }
     if (!level.spawn || typeof level.spawn !== "object") {
       errors.push("A spawn point is required.");
@@ -101,6 +115,30 @@
         }
       });
     }
+    if (level.hazards !== undefined) {
+      if (!Array.isArray(level.hazards)) {
+        errors.push("Hazards must be a list.");
+      } else {
+        level.hazards.forEach((hazard, index) => {
+          if (!hazard || typeof hazard !== "object" || Array.isArray(hazard)) {
+            errors.push(`Hazard ${index + 1} must be an object.`);
+            return;
+          }
+          if (!HAZARD_TYPES.has(hazard.type)) {
+            errors.push(`Hazard ${index + 1} has an unsupported type.`);
+          }
+          validateRect(hazard, `Hazard ${index + 1}`, level.width, level.height, errors);
+          if (hazard.type === "laser") {
+            if (hazard.period !== undefined && (!isFiniteNumber(hazard.period) || hazard.period <= 0)) {
+              errors.push(`Laser ${index + 1} period must be positive.`);
+            }
+            if (hazard.activeFor !== undefined && (!isFiniteNumber(hazard.activeFor) || hazard.activeFor <= 0)) {
+              errors.push(`Laser ${index + 1} active time must be positive.`);
+            }
+          }
+        });
+      }
+    }
     return { valid: errors.length === 0, errors };
   }
 
@@ -115,7 +153,7 @@
     normalized.description = normalized.description || "";
     normalized.enemies = normalized.enemies.map((enemy) => {
       const normalizedEnemy = { ...enemy };
-      normalizedEnemy.health = enemy.health ?? (enemy.type === "boss" ? 6 : 1);
+      normalizedEnemy.health = enemy.health ?? (enemy.type === "boss" ? 6 : enemy.type === "turret" || enemy.type === "orbiter" ? 2 : 1);
       return normalizedEnemy;
     });
     return normalized;

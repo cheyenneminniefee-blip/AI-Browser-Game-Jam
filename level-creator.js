@@ -12,6 +12,8 @@
     sentry: "Click to place a sentry.",
     rusher: "Click to place a charging rusher.",
     hoppler: "Click to place a jumping hoppler.",
+    turret: "Click to place a spread-firing turret.",
+    orbiter: "Click to place a floating orbiter.",
     boss: "Click to place a multi-phase boss.",
     erase: "Click an enemy, platform, or exit to remove it."
   };
@@ -104,8 +106,11 @@
     if (type === "boss") {
       return 38;
     }
-    if (type === "hoppler") {
+    if (type === "hoppler" || type === "orbiter") {
       return 20;
+    }
+    if (type === "turret") {
+      return 24;
     }
     return 22;
   }
@@ -116,6 +121,12 @@
     }
     if (type === "rusher") {
       return 26;
+    }
+    if (type === "turret") {
+      return 24;
+    }
+    if (type === "orbiter") {
+      return 20;
     }
     return 22;
   }
@@ -129,13 +140,22 @@
       type,
       x: clamp(point.x, halfWidth, level.width - halfWidth),
       y: clamp(y, halfHeight, level.height - halfHeight),
-      health: type === "boss" ? 6 : 1
+      health: type === "boss" ? 6 : type === "turret" || type === "orbiter" ? 2 : 1
     };
     if (type === "sentry") {
       enemy.fireTimer = 1.4;
     }
+    if (type === "turret") {
+      enemy.fireTimer = 1.8;
+    }
     if (type === "hoppler") {
       enemy.jumpTimer = 1.0;
+    }
+    if (type === "orbiter") {
+      enemy.fireTimer = 2.2;
+      enemy.orbitSpeed = 1.2;
+      enemy.orbitRangeX = 80;
+      enemy.orbitRangeY = 50;
     }
     return enemy;
   }
@@ -251,17 +271,18 @@
   }
 
   function drawPlatform(platform) {
-    context.fillStyle = platform.oneWay ? "rgba(114, 228, 245, 0.18)" : "#252e47";
+    const moving = Boolean(platform.moveX || platform.moveY);
+    context.fillStyle = moving ? "rgba(114, 228, 245, 0.12)" : platform.oneWay ? "rgba(114, 228, 245, 0.18)" : "#252e47";
     context.fillRect(platform.x, platform.y, platform.w, platform.h);
-    context.strokeStyle = platform.oneWay ? "#72e4f5" : "#3a4562";
-    context.lineWidth = platform.oneWay ? 2 : 1;
-    context.setLineDash(platform.oneWay ? [8, 6] : []);
+    context.strokeStyle = moving || platform.oneWay ? "#72e4f5" : "#3a4562";
+    context.lineWidth = moving || platform.oneWay ? 2 : 1;
+    context.setLineDash(moving || platform.oneWay ? [8, 6] : []);
     context.strokeRect(platform.x, platform.y, platform.w, platform.h);
     context.setLineDash([]);
   }
 
   function drawEnemy(enemy) {
-    const color = enemy.type === "boss" ? "#ff6b6b" : enemy.type === "rusher" ? "#ff6b6b" : enemy.type === "hoppler" ? "#c6f56f" : "#ff9b71";
+    const color = enemy.type === "boss" ? "#ff6b6b" : enemy.type === "rusher" ? "#ff6b6b" : enemy.type === "hoppler" ? "#c6f56f" : enemy.type === "orbiter" ? "#72e4f5" : "#ff9b71";
     const halfWidth = enemyHalfWidth(enemy.type);
     const halfHeight = enemyHalfHeight(enemy.type);
     context.save();
@@ -281,6 +302,19 @@
       context.beginPath();
       context.arc(0, 0, 12, 0, Math.PI * 2);
       context.stroke();
+    } else if (enemy.type === "orbiter") {
+      context.beginPath();
+      context.arc(0, 0, halfWidth, 0, Math.PI * 2);
+      context.stroke();
+      context.beginPath();
+      context.arc(0, 0, 6, 0, Math.PI * 2);
+      context.fill();
+    } else if (enemy.type === "turret") {
+      context.fillRect(-halfWidth, -halfHeight, halfWidth * 2, halfHeight * 2);
+      context.fillStyle = "#0d1020";
+      context.fillRect(-10, -6, 20, 6);
+      context.fillStyle = color;
+      context.fillRect(halfWidth - 4, -4, 16, 8);
     } else {
       context.fillRect(-halfWidth, -halfHeight, halfWidth * 2, halfHeight * 2);
     }
@@ -289,6 +323,19 @@
     context.textAlign = "center";
     context.fillText(enemy.type.toUpperCase(), 0, -halfHeight - 8);
     context.restore();
+  }
+
+  function drawEditorHazards() {
+    for (const hazard of level.hazards || []) {
+      context.save();
+      context.fillStyle = hazard.type === "spikes" ? "rgba(255, 107, 107, 0.65)" : "rgba(255, 107, 107, 0.25)";
+      context.fillRect(hazard.x, hazard.y, hazard.w, hazard.h);
+      context.fillStyle = "#ff9b71";
+      context.font = "12px monospace";
+      context.textAlign = "left";
+      context.fillText(hazard.type === "spikes" ? "SPIKES" : "LASER", hazard.x, Math.max(12, hazard.y - 6));
+      context.restore();
+    }
   }
 
   function drawEditor() {
@@ -315,6 +362,7 @@
       context.stroke();
     }
     level.platforms.forEach(drawPlatform);
+    drawEditorHazards();
     if (level.goal) {
       context.fillStyle = "rgba(198, 245, 111, 0.16)";
       context.fillRect(level.goal.x, level.goal.y, level.goal.w, level.goal.h);
