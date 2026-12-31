@@ -712,7 +712,7 @@
           enemy.fireTimer = 1.7;
         }
       }
-      if (enemy.type !== "sentry" && enemyOverlapsPlayer(state, enemy)) {
+      if (enemy.type !== "sentry" && enemy.type !== "boss" && enemyOverlapsPlayer(state, enemy)) {
         const player = state.player;
         const facingEnemy = (enemy.x - player.x) * player.facing >= 0;
         if (player.blocking && facingEnemy) {
